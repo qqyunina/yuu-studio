@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>YÚU STUDIO ｜ 闆娘後台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- 登入 -->
+  <div id="loginView">
+    <div class="brand"><p class="logo">YÚU STUDIO</p><p class="sub">闆娘後台</p></div>
+    <form class="card login-box" id="loginForm">
+      <h2>登入</h2>
+      <label>Email</label>
+      <input type="email" id="email" autocomplete="username" />
+      <label>密碼</label>
+      <input type="password" id="pw" autocomplete="current-password" />
+      <button class="btn btn-block" style="margin-top:16px">登入</button>
+      <p class="hint" id="cfgWarn" style="margin-top:12px; display:none; color:var(--danger)">
+        尚未設定 Supabase 連線，請先編輯 <code>js/config.js</code>。
+      </p>
+    </form>
+  </div>
+
+  <!-- 主畫面 -->
+  <div id="appView" style="display:none">
+    <div class="topbar">
+      <span class="logo">YÚU STUDIO</span>
+      <div class="actions">
+        <button class="btn btn-ghost btn-sm" id="qrBtn">掃碼填表 QR</button>
+        <button class="btn btn-ghost btn-sm" id="pwBtn">修改密碼</button>
+        <button class="btn btn-ghost btn-sm" id="logoutBtn">登出</button>
+      </div>
+    </div>
+
+    <div class="wrap-wide">
+      <div class="stats-row" id="statsRow"></div>
+
+      <div class="toolbar">
+        <div class="search"><input type="text" id="search" placeholder="搜尋姓名或電話" /></div>
+        <div class="segmented" id="sortSeg">
+          <button data-sort="created" class="on">最新登入</button>
+          <button data-sort="birthday">生日月份</button>
+          <button data-sort="lastTreatment">最久未回訪</button>
+        </div>
+      </div>
+
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" style="display:none">目前還沒有顧客資料</div>
+    </div>
+  </div>
+
+  <!-- 顧客詳細 modal -->
+  <div class="modal-mask" id="modalMask">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="mName"></h2>
+        <button class="close-x" id="modalClose">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="mWarn"></div>
+        <div class="tabs" id="mTabs">
+          <button data-tab="info" class="on">術前資料</button>
+          <button data-tab="rec">施作記錄</button>
+          <button data-tab="photo">照片</button>
+        </div>
+        <div id="tab-info" class="tabpane"></div>
+        <div id="tab-rec" class="tabpane" style="display:none"></div>
+        <div id="tab-photo" class="tabpane" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用小 modal -->
+  <div class="modal-mask" id="dialogMask">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-head"><h2 id="dTitle"></h2><button class="close-x" id="dClose">&times;</button></div>
+      <div class="modal-body" id="dBody"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="js/config.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

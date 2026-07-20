@@ -1,0 +1,432 @@
+import { createSignaturePad } from './signature.js';
+import { supabase, configured } from './supabaseClient.js';
+
+const $ = (id) => document.getElementById(id);
+const toast = $('toast');
+const state = { sort: 'created', q: '', customers: [], treatments: [], photos: [], signed: {} };
+
+function showToast(msg, err = false) {
+  toast.textContent = msg;
+  toast.className = 'toast show' + (err ? ' err' : '');
+  setTimeout(() => (toast.className = 'toast'), 3000);
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => (n == null || n === '' ? '—' : '$' + Number(n).toLocaleString());
+
+// ---------- 衍生欄位 ----------
+function daysSince(dateStr) {
+  if (!dateStr) return null;
+  const then = new Date(dateStr + 'T00:00:00');
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  return Math.floor((now - then) / 86400000);
+}
+function birthMonth(b) { const m = /^\d{4}-(\d{2})-\d{2}/.exec(b || ''); return m ? parseInt(m[1], 10) : null; }
+function redFlags(c) {
+  const f = [];
+  (c.medical_history || []).filter((x) => x && x !== '無').forEach((m) => f.push(m === '其他' ? `其他病史：${c.medical_other || ''}` : m));
+  if (c.drug_allergy === '是') f.push(`藥物過敏${c.drug_allergy_detail ? '：' + c.drug_allergy_detail : ''}`);
+  if (c.pregnancy === '是') f.push('懷孕/哺乳期');
+  if (c.regular_medication === '是') f.push(`固定服藥${c.regular_medication_detail ? '：' + c.regular_medication_detail : ''}`);
+  if (c.recent_treatment === '是') f.push(`近期療程${c.recent_treatment_detail ? '：' + c.recent_treatment_detail : ''}`);
+  return f;
+}
+function lastDateOf(cid) {
+  const ds = state.treatments.filter((t) => t.customer_id === cid && t.date).map((t) => t.date).sort();
+  return ds.length ? ds[ds.length - 1] : null;
+}
+function profileOf(cid) {
+  const ps = state.photos.filter((p) => p.customer_id === cid);
+  return ps.find((p) => p.is_profile) || ps[0] || null;
+}
+
+// ---------- 登入 ----------
+function showLogin() { $('loginView').style.display = ''; $('appView').style.display = 'none'; }
+function showApp() { $('loginView').style.display = 'none'; $('appView').style.display = ''; }
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!configured) return showToast('尚未設定 Supabase（請編輯 js/config.js）', true);
+  const { error } = await supabase.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pw').value });
+  if (error) return showToast('登入失敗：' + error.message, true);
+  $('pw').value = '';
+  boot();
+});
+
+$('logoutBtn').addEventListener('click', async () => { await supabase.auth.signOut(); showLogin(); });
+
+// ---------- 讀取資料 ----------
+async function fetchAll() {
+  const [c, t, p] = await Promise.all([
+    supabase.from('customers').select('*'),
+    supabase.from('treatments').select('id,customer_id,date,next_retouch_date'),
+    supabase.from('photos').select('id,customer_id,path,is_profile'),
+  ]);
+  if (c.error) throw c.error;
+  state.customers = c.data || [];
+  state.treatments = t.data || [];
+  state.photos = p.data || [];
+  await cacheProfileUrls();
+}
+
+async function cacheProfileUrls() {
+  const paths = state.customers.map((c) => profileOf(c.id)).filter(Boolean).map((p) => p.path)
+    .filter((path) => !(path in state.signed));
+  if (!paths.length) return;
+  const { data } = await supabase.storage.from('photos').createSignedUrls(paths, 3600);
+  (data || []).forEach((d) => { if (d.path) state.signed[d.path] = d.signedUrl; });
+}
+
+// ---------- 統計列 ----------
+function renderStats() {
+  const month = new Date().getMonth() + 1;
+  const src = {};
+  state.customers.forEach((c) => { const k = c.source || '未填'; src[k] = (src[k] || 0) + 1; });
+  const stars = state.customers.filter((c) => birthMonth(c.birthday) === month)
+    .sort((a, b) => (a.birthday.slice(8) < b.birthday.slice(8) ? -1 : 1));
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const due = [];
+  state.customers.forEach((c) => {
+    const next = state.treatments.filter((t) => t.customer_id === c.id && t.next_retouch_date)
+      .map((t) => t.next_retouch_date).sort()[0];
+    if (!next) return;
+    const diff = Math.floor((new Date(next + 'T00:00:00') - today) / 86400000);
+    if (diff <= 30) due.push({ name: c.name, diff });
+  });
+  due.sort((a, b) => a.diff - b.diff);
+
+  const srcParts = Object.entries(src).map(([k, v]) => `<span>${esc(k)}：${v}</span>`).join('') || '—';
+  const starParts = stars.length ? stars.map((b) => `<span>${esc(b.name)}（${b.birthday.slice(5)}）</span>`).join('') : '<span style="color:var(--muted)">本月無壽星</span>';
+  const dueParts = due.length ? due.map((r) => `<span>${esc(r.name)}（${r.diff < 0 ? '已過期' : r.diff + '天'}）</span>`).join('') : '<span style="color:var(--muted)">近期無</span>';
+  $('statsRow').innerHTML = `
+    <div class="stat-pill"><div class="n">${state.customers.length}</div><div class="l">顧客總數</div></div>
+    <div class="stat-pill"><div class="l">🎂 ${month} 月壽星</div><div class="detail">${starParts}</div></div>
+    <div class="stat-pill"><div class="l">🔔 補色提醒（30天內）</div><div class="detail">${dueParts}</div></div>
+    <div class="stat-pill"><div class="l">📊 客戶來源</div><div class="detail">${srcParts}</div></div>`;
+}
+
+// ---------- 顧客列表 ----------
+function renderGrid() {
+  const q = state.q.trim().toLowerCase();
+  let list = state.customers.map((c) => ({
+    ...c, _last: lastDateOf(c.id), _days: daysSince(lastDateOf(c.id)),
+    _bmonth: birthMonth(c.birthday), _flags: redFlags(c), _photo: profileOf(c.id),
+  }));
+  if (q) list = list.filter((c) => (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q));
+
+  if (state.sort === 'birthday') {
+    list.sort((a, b) => {
+      if (a._bmonth == null) return 1; if (b._bmonth == null) return -1;
+      if (a._bmonth !== b._bmonth) return a._bmonth - b._bmonth;
+      return (a.birthday || '').slice(8) < (b.birthday || '').slice(8) ? -1 : 1;
+    });
+  } else if (state.sort === 'lastTreatment') {
+    list.sort((a, b) => { if (a._days == null) return 1; if (b._days == null) return -1; return b._days - a._days; });
+  } else {
+    list.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  }
+
+  $('empty').style.display = list.length ? 'none' : '';
+  $('grid').innerHTML = list.map((c) => {
+    const url = c._photo ? state.signed[c._photo.path] : null;
+    const photo = url ? `<img class="cust-photo" src="${url}" alt="" loading="lazy" />`
+      : `<div class="cust-photo placeholder">${esc((c.name || '?').slice(0, 1))}</div>`;
+    const days = c._days == null ? '<span style="color:var(--muted)">尚無施作紀錄</span>' : `距上次施作 <b>${c._days}</b> 天`;
+    const flags = c._flags.length ? `<div class="flags">${c._flags.slice(0, 3).map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>` : '';
+    const bday = c.birthday ? c.birthday.replace(/-/g, '/') : '—';
+    return `<div class="cust-card" data-id="${c.id}">${photo}
+      <div class="cust-body"><div class="cust-name">${esc(c.name)}</div>
+      <div class="cust-meta">🎂 ${bday}</div><div class="cust-days">${days}</div>${flags}</div></div>`;
+  }).join('');
+  $('grid').querySelectorAll('.cust-card').forEach((el) => el.addEventListener('click', () => openCustomer(el.dataset.id)));
+}
+
+$('search').addEventListener('input', (e) => { state.q = e.target.value; clearTimeout(window._st); window._st = setTimeout(renderGrid, 180); });
+$('sortSeg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  state.sort = btn.dataset.sort;
+  $('sortSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  renderGrid();
+});
+
+// ---------- 顧客詳細 ----------
+const mask = $('modalMask');
+let current = null;
+function closeModal() { mask.classList.remove('show'); current = null; }
+$('modalClose').addEventListener('click', closeModal);
+mask.addEventListener('click', (e) => { if (e.target === mask) closeModal(); });
+$('mTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  $('mTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  ['info', 'rec', 'photo'].forEach((t) => ($(`tab-${t}`).style.display = t === btn.dataset.tab ? '' : 'none'));
+});
+
+async function loadCurrent(id) {
+  const [c, t, p] = await Promise.all([
+    supabase.from('customers').select('*').eq('id', id).single(),
+    supabase.from('treatments').select('*').eq('customer_id', id).order('date', { ascending: false }),
+    supabase.from('photos').select('*').eq('customer_id', id).order('created_at', { ascending: false }),
+  ]);
+  const cust = c.data;
+  cust.treatments = t.data || [];
+  cust.photos = p.data || [];
+  // 照片簽名網址
+  const paths = cust.photos.map((x) => x.path);
+  if (paths.length) {
+    const { data } = await supabase.storage.from('photos').createSignedUrls(paths, 3600);
+    (data || []).forEach((d) => { if (d.path) state.signed[d.path] = d.signedUrl; });
+  }
+  current = cust;
+}
+
+async function openCustomer(id) {
+  await loadCurrent(id);
+  $('mName').textContent = current.name;
+  renderWarn();
+  $('mTabs').querySelector('button').click();
+  renderInfo(); renderRecords(); renderPhotos();
+  mask.classList.add('show');
+}
+function renderWarn() {
+  const flags = redFlags(current);
+  $('mWarn').innerHTML = flags.length ? `<div class="warn-box"><div class="t">⚠ 施作前注意</div>${flags.map(esc).join('、')}</div>` : '';
+}
+
+const YN = (v) => (v === '是' ? '<b style="color:var(--danger)">是</b>' : esc(v || '否'));
+
+function renderInfo(edit = false) {
+  const c = current;
+  if (!edit) {
+    const mh = (c.medical_history || []).join('、') || '無';
+    $('tab-info').innerHTML = `
+      <dl class="kv">
+        <dt>姓名</dt><dd>${esc(c.name)}</dd>
+        <dt>生日</dt><dd>${c.birthday ? c.birthday.replace(/-/g, '/') : '—'}</dd>
+        <dt>性別</dt><dd>${esc(c.gender || '—')}</dd>
+        <dt>LINE/IG</dt><dd>${esc(c.contact || '—')}</dd>
+        <dt>手機</dt><dd>${esc(c.phone || '—')}</dd>
+        <dt>如何得知</dt><dd>${esc(c.source || '—')}${c.source_detail ? '（' + esc(c.source_detail) + '）' : ''}</dd>
+        <dt>曾霧飄洗眉</dt><dd>${esc(c.prev_tattoo)}${c.prev_tattoo === '是' ? `（${esc(c.prev_tattoo_duration || '?')}，底色殘留：${esc(c.prev_tattoo_residue)}）` : ''}</dd>
+        <dt>肌膚類型</dt><dd>${esc(c.skin_type || '—')}</dd>
+        <dt>近期療程</dt><dd>${YN(c.recent_treatment)}${c.recent_treatment_detail ? '：' + esc(c.recent_treatment_detail) : ''}</dd>
+        <dt>病史</dt><dd>${esc(mh)}${c.medical_other ? '（' + esc(c.medical_other) + '）' : ''}</dd>
+        <dt>藥物過敏</dt><dd>${YN(c.drug_allergy)}${c.drug_allergy_detail ? '：' + esc(c.drug_allergy_detail) : ''}</dd>
+        <dt>懷孕/哺乳</dt><dd>${YN(c.pregnancy)}</dd>
+        <dt>固定服藥</dt><dd>${YN(c.regular_medication)}${c.regular_medication_detail ? '：' + esc(c.regular_medication_detail) : ''}</dd>
+        <dt>填表日期</dt><dd>${esc(c.signed_date || (c.created_at || '').slice(0, 10))}</dd>
+        <dt>同意簽名</dt><dd>${c.signature ? '<button class="btn btn-ghost btn-sm" id="viewSig">檢視簽名</button>' : '—'}</dd>
+      </dl>
+      <div style="margin-top:16px; display:flex; gap:8px">
+        <button class="btn btn-ghost btn-sm" id="editInfo">編輯資料</button>
+        <button class="btn btn-danger btn-sm" id="delCust">刪除顧客</button>
+      </div>`;
+    if (c.signature) $('viewSig').addEventListener('click', () => openDialog('同意書簽名', `<img src="${c.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`));
+    $('editInfo').addEventListener('click', () => renderInfo(true));
+    $('delCust').addEventListener('click', deleteCustomer);
+    return;
+  }
+  const opt = (name, values, cur) => `<select name="${name}">${values.map((v) => `<option ${v === cur ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+  $('tab-info').innerHTML = `
+    <label>姓名</label><input name="name" value="${esc(c.name)}" />
+    <div class="inline"><div class="grow"><label>生日</label><input type="date" name="birthday" value="${esc(c.birthday)}" /></div>
+    <div class="grow"><label>性別</label>${opt('gender', ['', '女', '男'], c.gender)}</div></div>
+    <label>LINE / IG</label><input name="contact" value="${esc(c.contact)}" />
+    <label>手機</label><input name="phone" value="${esc(c.phone)}" />
+    <label>如何得知</label><div class="inline"><div class="grow">${opt('source', ['', '社群媒體', '親友介紹', '其他'], c.source)}</div>
+    <input class="grow" name="source_detail" value="${esc(c.source_detail)}" placeholder="補充" /></div>
+    <label>肌膚類型</label>${opt('skin_type', ['', '油性', '乾性', '中性', '混合性', '敏感性'], c.skin_type)}
+    <label>近期療程</label><div class="inline">${opt('recent_treatment', ['否', '是'], c.recent_treatment)}<input class="grow" name="recent_treatment_detail" value="${esc(c.recent_treatment_detail)}" placeholder="說明" /></div>
+    <label>藥物過敏</label><div class="inline">${opt('drug_allergy', ['無', '是'], c.drug_allergy)}<input class="grow" name="drug_allergy_detail" value="${esc(c.drug_allergy_detail)}" placeholder="說明" /></div>
+    <label>懷孕/哺乳</label>${opt('pregnancy', ['否', '是'], c.pregnancy)}
+    <label>固定服藥</label><div class="inline">${opt('regular_medication', ['無', '是'], c.regular_medication)}<input class="grow" name="regular_medication_detail" value="${esc(c.regular_medication_detail)}" placeholder="說明" /></div>
+    <label>病史（逗號分隔）</label><input name="_mh" value="${esc((c.medical_history || []).join('，'))}" />
+    <input name="medical_other" value="${esc(c.medical_other)}" placeholder="其他病史說明" style="margin-top:8px" />
+    <div style="margin-top:16px; display:flex; gap:8px">
+      <button class="btn btn-sm" id="saveInfo">儲存</button>
+      <button class="btn btn-ghost btn-sm" id="cancelInfo">取消</button>
+    </div>`;
+  $('cancelInfo').addEventListener('click', () => renderInfo(false));
+  $('saveInfo').addEventListener('click', async () => {
+    const pane = $('tab-info');
+    const get = (n) => pane.querySelector(`[name="${n}"]`).value;
+    const patch = { updated_at: new Date().toISOString() };
+    ['name', 'birthday', 'gender', 'contact', 'phone', 'source', 'source_detail', 'skin_type',
+     'recent_treatment', 'recent_treatment_detail', 'drug_allergy', 'drug_allergy_detail', 'pregnancy',
+     'regular_medication', 'regular_medication_detail', 'medical_other'].forEach((n) => (patch[n] = get(n)));
+    patch.birthday = patch.birthday || null;
+    patch.medical_history = get('_mh').split(/[，,、]/).map((s) => s.trim()).filter(Boolean);
+    if (!patch.medical_history.length) patch.medical_history = ['無'];
+    const { error } = await supabase.from('customers').update(patch).eq('id', c.id);
+    if (error) return showToast('儲存失敗：' + error.message, true);
+    Object.assign(current, patch);
+    renderWarn(); renderInfo(false); await refresh(); showToast('已儲存');
+  });
+}
+
+async function deleteCustomer() {
+  const c = current;
+  if (!confirm(`確定要刪除「${c.name}」的所有資料嗎？此動作無法復原。`)) return;
+  const paths = (c.photos || []).map((p) => p.path);
+  if (paths.length) await supabase.storage.from('photos').remove(paths);
+  const { error } = await supabase.from('customers').delete().eq('id', c.id);
+  if (error) return showToast('刪除失敗：' + error.message, true);
+  closeModal(); await refresh(); showToast('已刪除');
+}
+
+// ---------- 施作記錄 ----------
+function renderRecords() {
+  const c = current;
+  const rows = c.treatments.map((t) => `
+    <tr>
+      <td>${esc(t.date)}</td>
+      <td>${esc(t.retouch_terms || '—')}${t.next_retouch_date ? `<div class="hint">下次補色：${esc(t.next_retouch_date)}</div>` : ''}</td>
+      <td>${esc(t.pigment_needle || '—')}</td>
+      <td>${money(t.amount)}</td>
+      <td>${esc(t.notes || '')}</td>
+      <td style="white-space:nowrap">
+        ${t.signature ? `<button class="btn btn-ghost btn-sm sigView" data-id="${t.id}">簽名</button>` : ''}
+        <button class="btn btn-danger btn-sm delRec" data-id="${t.id}">刪</button>
+      </td>
+    </tr>`).join('');
+  $('tab-rec').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+      <span class="hint">共 ${c.treatments.length} 筆施作記錄</span>
+      <button class="btn btn-sm" id="addRec">＋ 新增施作記錄</button>
+    </div>
+    ${c.treatments.length ? `<div style="overflow-x:auto"><table class="rec">
+      <thead><tr><th>日期</th><th>補色期限</th><th>色乳/針</th><th>金額</th><th>備註</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : '<div class="empty" style="padding:30px">尚無施作記錄</div>'}`;
+  $('addRec').addEventListener('click', addRecordDialog);
+  $('tab-rec').querySelectorAll('.delRec').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('確定刪除這筆施作記錄？')) return;
+    const { error } = await supabase.from('treatments').delete().eq('id', b.dataset.id);
+    if (error) return showToast(error.message, true);
+    await loadCurrent(c.id); renderRecords(); await refresh(); showToast('已刪除');
+  }));
+  $('tab-rec').querySelectorAll('.sigView').forEach((b) => b.addEventListener('click', () => {
+    const t = current.treatments.find((x) => x.id === b.dataset.id);
+    openDialog('顧客簽名', `<img src="${t.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`);
+  }));
+}
+
+function addRecordDialog() {
+  const today = new Date().toISOString().slice(0, 10);
+  openDialog('新增施作記錄', `
+    <label>施作日期</label><input type="date" id="r_date" value="${today}" />
+    <label>補色期限（方案）</label><input id="r_terms" placeholder="例：半年 $2000／一年 $3500" />
+    <label>下次建議補色日（選填，用於提醒）</label><input type="date" id="r_next" />
+    <label>色乳 / 針</label><input id="r_pig" placeholder="例：黑咖／34收" />
+    <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" placeholder="0" /></div></div>
+    <label>備註</label><input id="r_notes" placeholder="例：Dcard Model、補型、定金 $1000…" />
+    <label>顧客簽名（選填，顧客在場時可當場簽）</label>
+    <div class="sig-wrap" id="r_sigwrap"><canvas class="sig-canvas" style="height:140px"></canvas>
+      <div class="sig-bar"><span>可留空</span><button type="button" class="btn btn-ghost btn-sm" id="r_sigclear">清除</button></div></div>
+    <button class="btn btn-block" id="r_save" style="margin-top:16px">儲存記錄</button>`);
+  const pad = createSignaturePad($('r_sigwrap'));
+  $('r_sigclear').addEventListener('click', () => pad.clear());
+  $('r_save').addEventListener('click', async () => {
+    const rec = {
+      customer_id: current.id, date: $('r_date').value || today, retouch_terms: $('r_terms').value,
+      next_retouch_date: $('r_next').value || null, pigment_needle: $('r_pig').value,
+      amount: $('r_amt').value === '' ? null : Number($('r_amt').value), notes: $('r_notes').value,
+      signature: pad.toDataURL(),
+    };
+    const { error } = await supabase.from('treatments').insert(rec);
+    if (error) return showToast('儲存失敗：' + error.message, true);
+    closeDialog(); await loadCurrent(current.id); renderRecords(); await refresh(); showToast('已新增施作記錄');
+  });
+}
+
+// ---------- 照片 ----------
+function renderPhotos() {
+  const c = current;
+  const items = c.photos.map((p) => {
+    const url = state.signed[p.path] || '';
+    return `<div class="photo-item">${p.is_profile ? '<span class="pbadge">封面</span>' : ''}
+      <img src="${url}" loading="lazy" />
+      <div class="pacts">${p.is_profile ? '' : `<button class="setProf" data-id="${p.id}">設為封面</button>`}
+      <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div></div>`;
+  }).join('');
+  $('tab-photo').innerHTML = `
+    <label class="upload-drop" id="dropZone">📷 點此上傳顧客照片（可一次多張）
+      <input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
+    <div id="upStatus" class="hint" style="margin:8px 0"></div>
+    <div class="photo-grid" style="margin-top:14px">${items || '<div class="hint">尚無照片</div>'}</div>`;
+  $('dropZone').addEventListener('click', () => $('fileInput').click());
+  $('fileInput').addEventListener('change', (e) => uploadPhotos(e.target.files));
+  $('tab-photo').querySelectorAll('.setProf').forEach((b) => b.addEventListener('click', async () => {
+    await supabase.from('photos').update({ is_profile: false }).eq('customer_id', c.id);
+    await supabase.from('photos').update({ is_profile: true }).eq('id', b.dataset.id);
+    await loadCurrent(c.id); renderPhotos(); await refresh();
+  }));
+  $('tab-photo').querySelectorAll('.delPhoto').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('刪除這張照片？')) return;
+    await supabase.storage.from('photos').remove([b.dataset.path]);
+    await supabase.from('photos').delete().eq('id', b.dataset.id);
+    // 若刪掉封面，讓其他照片遞補
+    const remain = c.photos.filter((x) => x.id !== b.dataset.id);
+    if (remain.length && !remain.some((x) => x.is_profile)) {
+      await supabase.from('photos').update({ is_profile: true }).eq('id', remain[0].id);
+    }
+    await loadCurrent(c.id); renderPhotos(); await refresh();
+  }));
+}
+
+async function uploadPhotos(files) {
+  if (!files || !files.length) return;
+  $('upStatus').textContent = '上傳中…';
+  try {
+    let n = 0;
+    for (const f of files) {
+      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
+      const path = `${current.id}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage.from('photos').upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) throw up.error;
+      const isFirst = current.photos.length === 0 && n === 0;
+      const ins = await supabase.from('photos').insert({ customer_id: current.id, path, type: 'other', is_profile: isFirst });
+      if (ins.error) throw ins.error;
+      n++;
+    }
+    await loadCurrent(current.id); renderPhotos(); await refresh(); showToast(`已上傳 ${n} 張`);
+  } catch (err) { showToast('上傳失敗：' + err.message, true); $('upStatus').textContent = ''; }
+}
+
+// ---------- 通用 dialog ----------
+const dmask = $('dialogMask');
+function openDialog(title, html) { $('dTitle').textContent = title; $('dBody').innerHTML = html; dmask.classList.add('show'); }
+function closeDialog() { dmask.classList.remove('show'); }
+$('dClose').addEventListener('click', closeDialog);
+dmask.addEventListener('click', (e) => { if (e.target === dmask) closeDialog(); });
+
+$('qrBtn').addEventListener('click', async () => {
+  const formUrl = new URL('.', location.href).href;
+  try {
+    const QRCode = (await import('https://esm.sh/qrcode@1.5.4')).default;
+    const dataUrl = await QRCode.toDataURL(formUrl, { width: 480, margin: 2, color: { dark: '#3d3430', light: '#ffffff' } });
+    openDialog('掃碼填術前確認', `<div class="qr-box"><img src="${dataUrl}" alt="QR" />
+      <p class="hint" style="margin-top:12px">讓顧客用手機掃描，即可開啟術前確認表單</p>
+      <p style="word-break:break-all; font-size:0.85rem">${esc(formUrl)}</p></div>`);
+  } catch {
+    openDialog('掃碼填術前確認', `<div class="qr-box"><p>術前確認表單網址：</p>
+      <p style="word-break:break-all">${esc(formUrl)}</p></div>`);
+  }
+});
+
+$('pwBtn').addEventListener('click', () => {
+  openDialog('修改後台密碼', `<label>新密碼（至少 6 碼）</label><input type="password" id="pw_new" />
+    <button class="btn btn-block" id="pw_save" style="margin-top:16px">更新密碼</button>`);
+  $('pw_save').addEventListener('click', async () => {
+    const { error } = await supabase.auth.updateUser({ password: $('pw_new').value });
+    if (error) return showToast(error.message, true);
+    closeDialog(); showToast('密碼已更新');
+  });
+});
+
+// ---------- 啟動 ----------
+async function refresh() { await fetchAll(); renderStats(); renderGrid(); }
+async function boot() { showApp(); await refresh(); }
+
+(async function init() {
+  if (!configured) { showLogin(); $('cfgWarn').style.display = ''; return; }
+  const { data } = await supabase.auth.getSession();
+  if (data.session) boot(); else showLogin();
+})();
