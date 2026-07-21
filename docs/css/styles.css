@@ -1,17 +1,19 @@
 :root {
-  --bg: #faf6f1;
+  --bg: #f8f3ef;
   --surface: #ffffff;
-  --ink: #3d3430;
-  --muted: #9c8e82;
-  --line: #e9dfd5;
-  --accent: #b08968;
-  --accent-dark: #8a6a4f;
-  --accent-soft: #f1e7dc;
-  --danger: #c05f52;
+  --ink: #4a4138;
+  --muted: #9c8f84;
+  --line: #eaded5;
+  --accent: #eca6c3;        /* logo 粉紅 — 填色/重點 */
+  --accent-dark: #c96f98;   /* 深玫瑰 — 文字/連結/hover */
+  --accent-soft: #fae9f0;   /* 淡粉 — 底色 */
+  --taupe: #8e8074;         /* logo 奶茶色 */
+  --taupe-dark: #6e6257;
+  --danger: #c0574e;
   --danger-soft: #f8e8e4;
   --ok: #6f8a63;
   --radius: 16px;
-  --shadow: 0 6px 24px rgba(93, 71, 54, 0.08);
+  --shadow: 0 6px 24px rgba(93, 71, 54, 0.10);
   --shadow-sm: 0 2px 8px rgba(93, 71, 54, 0.06);
 }
 
@@ -48,9 +50,11 @@ a { color: var(--accent-dark); }
   font-family: "Noto Serif TC", serif;
   font-size: 1.6rem;
   letter-spacing: 0.35em;
-  color: var(--accent-dark);
+  color: var(--taupe-dark);
   margin: 0 0 2px;
 }
+.brand .logo .p { color: var(--accent-dark); }
+.brand .logo .s { color: var(--muted); font-size: 0.62em; letter-spacing: 0.3em; }
 .brand .sub { color: var(--muted); font-size: 0.82rem; letter-spacing: 0.2em; margin: 0; }
 
 .card {
@@ -124,7 +128,7 @@ textarea { resize: vertical; min-height: 72px; }
 .chip.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--ink);
 }
 
 /* 按鈕 */
@@ -134,7 +138,7 @@ textarea { resize: vertical; min-height: 72px; }
   border: none;
   border-radius: 12px;
   background: var(--accent);
-  color: #fff;
+  color: var(--ink);
   font-size: 1rem;
   font-weight: 600;
   font-family: inherit;
@@ -187,7 +191,8 @@ textarea { resize: vertical; min-height: 72px; }
   padding: 12px 18px;
   display: flex; align-items: center; justify-content: space-between;
 }
-.topbar .logo { font-family: "Noto Serif TC", serif; letter-spacing: 0.3em; color: var(--accent-dark); font-size: 1.1rem; }
+.topbar .logo { font-family: "Noto Serif TC", serif; letter-spacing: 0.3em; color: var(--taupe-dark); font-size: 1.1rem; }
+.topbar .logo .p { color: var(--accent-dark); }
 .topbar .actions { display: flex; gap: 8px; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
