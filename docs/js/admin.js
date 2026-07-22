@@ -1,5 +1,6 @@
 import { createSignaturePad } from './signature.js';
 import { supabase, configured } from './supabaseClient.js';
+import { refreshBooking, setToast } from './adminBooking.js';
 
 const $ = (id) => document.getElementById(id);
 const toast = $('toast');
@@ -10,6 +11,7 @@ function showToast(msg, err = false) {
   toast.className = 'toast show' + (err ? ' err' : '');
   setTimeout(() => (toast.className = 'toast'), 3000);
 }
+setToast(showToast);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = (n) => (n == null || n === '' ? '—' : '$' + Number(n).toLocaleString());
 
@@ -146,6 +148,16 @@ $('sortSeg').addEventListener('click', (e) => {
   state.sort = btn.dataset.sort;
   $('sortSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
   renderGrid();
+});
+
+// ---------- 導覽切換 ----------
+$('navtabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('navtabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  const v = b.dataset.view;
+  $('view-customers').style.display = v === 'customers' ? '' : 'none';
+  $('view-booking').style.display = v === 'booking' ? '' : 'none';
+  if (v === 'booking') refreshBooking();
 });
 
 // ---------- 顧客詳細 ----------
@@ -423,7 +435,7 @@ $('pwBtn').addEventListener('click', () => {
 
 // ---------- 啟動 ----------
 async function refresh() { await fetchAll(); renderStats(); renderGrid(); }
-async function boot() { showApp(); await refresh(); }
+async function boot() { showApp(); await refresh(); refreshBooking().catch(() => {}); }
 
 (async function init() {
   if (!configured) { showLogin(); $('cfgWarn').style.display = ''; return; }

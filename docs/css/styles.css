@@ -298,3 +298,86 @@ table.rec tr:last-child td { border-bottom: none; }
   .kv { grid-template-columns: 92px 1fr; }
   .modal-head h2 { font-size: 1.1rem; }
 }
+
+/* ---------- 價目表 ---------- */
+.price-list { display: flex; flex-direction: column; gap: 2px; }
+.price-row {
+  display: flex; align-items: baseline; gap: 10px; padding: 12px 4px;
+  border-bottom: 1px dashed var(--line);
+}
+.price-row:last-child { border-bottom: none; }
+.price-row .pname { font-weight: 500; }
+.price-row .pnote { color: var(--muted); font-size: 0.82rem; }
+.price-row .pdots { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-4px); }
+.price-row .pval { font-family: "Noto Serif TC", serif; color: var(--accent-dark); font-weight: 600; white-space: nowrap; }
+
+/* ---------- 日曆 ---------- */
+.cal-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 14px; }
+.cal-nav button {
+  border: 1px solid var(--line); background: var(--surface); width: 38px; height: 38px;
+  border-radius: 50%; cursor: pointer; font-size: 1.1rem; color: var(--accent-dark); line-height: 1;
+}
+.cal-nav button:hover:not(:disabled) { background: var(--accent-soft); }
+.cal-nav button:disabled { opacity: 0.35; cursor: not-allowed; }
+.cal-nav .range { font-family: "Noto Serif TC", serif; font-size: 1.05rem; min-width: 190px; text-align: center; }
+
+.cal-months { display: flex; gap: 20px; }
+.cal-month { flex: 1; min-width: 0; }
+.cal-month h3 { text-align: center; font-size: 1rem; margin: 0 0 10px; color: var(--taupe-dark); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-grid .dow { text-align: center; font-size: 0.72rem; color: var(--muted); padding: 4px 0; }
+.cal-cell {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative;
+  border-radius: 10px; font-size: 0.9rem; border: 1px solid transparent;
+}
+.cal-cell.empty { visibility: hidden; }
+.cal-cell.closed { color: #c9beb4; background: #f4eee8; }           /* 尚未開放 */
+.cal-cell.off { color: var(--muted); background: repeating-linear-gradient(45deg, #efe7df, #efe7df 4px, #f6f0ea 4px, #f6f0ea 8px); }  /* 休假 */
+.cal-cell.available { background: var(--surface); border-color: var(--accent); color: var(--ink); cursor: pointer; font-weight: 500; }
+.cal-cell.available:hover { background: var(--accent-soft); }
+.cal-cell.available.full { border-color: var(--line); color: var(--muted); }
+.cal-cell.selected { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.cal-cell.today::after { content: ""; position: absolute; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent-dark); }
+.cal-cell .picked { position: absolute; top: 3px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-dark); }
+
+.cal-legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 14px; font-size: 0.8rem; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+
+/* 時段挑選 */
+.slots-panel { margin-top: 16px; padding: 14px; background: #fdfaf6; border: 1px solid var(--line); border-radius: 12px; }
+.slots-panel .sp-title { font-weight: 600; margin-bottom: 10px; }
+.slot-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.slot-chip {
+  padding: 8px 15px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+  font-size: 0.9rem; background: var(--surface); user-select: none;
+}
+.slot-chip:hover:not(.booked) { border-color: var(--accent); }
+.slot-chip.on { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.slot-chip.booked { background: #f1ebe5; color: #bcb1a6; cursor: not-allowed; text-decoration: line-through; }
+
+.picked-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.picked-tag { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); color: var(--accent-dark); padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; }
+.picked-tag button { border: none; background: none; cursor: pointer; color: var(--accent-dark); font-size: 1rem; line-height: 1; }
+
+.policy { background: var(--accent-soft); border-radius: 12px; padding: 14px 16px; font-size: 0.86rem; color: #7a5566; line-height: 1.8; }
+.policy b { color: var(--accent-dark); }
+
+/* 後台導覽 & 預約管理 */
+.navtabs { display: inline-flex; gap: 4px; }
+.navtabs button { border: none; background: none; padding: 8px 14px; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 0.92rem; color: var(--muted); }
+.navtabs button.on { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.navtabs button .badge { background: var(--accent-dark); color: #fff; border-radius: 999px; font-size: 0.7rem; padding: 1px 7px; margin-left: 5px; }
+
+.req-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+.req-card.confirmed { border-color: var(--ok); }
+.req-card.cancelled { opacity: 0.6; }
+.req-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.req-head .who { font-weight: 600; }
+.req-status { font-size: 0.75rem; padding: 2px 9px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-dark); }
+.req-status.confirmed { background: #e5efe0; color: var(--ok); }
+.req-slot-btn { margin: 3px 5px 3px 0; }
+
+.editor-day { display: flex; gap: 16px; flex-wrap: wrap; }
+.editor-day .cal-wrap { flex: 1; min-width: 260px; }
+.editor-day .day-panel { flex: 1; min-width: 240px; background: #fdfaf6; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }

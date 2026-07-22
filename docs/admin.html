@@ -30,27 +30,70 @@
   <div id="appView" style="display:none">
     <div class="topbar">
       <span class="logo">Y<span class="p">ÚU</span> STUDIO</span>
+      <div class="navtabs" id="navtabs">
+        <button data-view="customers" class="on">顧客</button>
+        <button data-view="booking">預約<span class="badge" id="bkBadge" style="display:none"></span></button>
+      </div>
       <div class="actions">
-        <button class="btn btn-ghost btn-sm" id="qrBtn">掃碼填表 QR</button>
+        <button class="btn btn-ghost btn-sm" id="qrBtn">掃碼 QR</button>
         <button class="btn btn-ghost btn-sm" id="pwBtn">修改密碼</button>
         <button class="btn btn-ghost btn-sm" id="logoutBtn">登出</button>
       </div>
     </div>
 
-    <div class="wrap-wide">
-      <div class="stats-row" id="statsRow"></div>
+    <!-- 顧客管理 -->
+    <div id="view-customers">
+      <div class="wrap-wide">
+        <div class="stats-row" id="statsRow"></div>
+        <div class="toolbar">
+          <div class="search"><input type="text" id="search" placeholder="搜尋姓名或電話" /></div>
+          <div class="segmented" id="sortSeg">
+            <button data-sort="created" class="on">最新登入</button>
+            <button data-sort="birthday">生日月份</button>
+            <button data-sort="lastTreatment">最久未回訪</button>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+        <div class="empty" id="empty" style="display:none">目前還沒有顧客資料</div>
+      </div>
+    </div>
 
-      <div class="toolbar">
-        <div class="search"><input type="text" id="search" placeholder="搜尋姓名或電話" /></div>
-        <div class="segmented" id="sortSeg">
-          <button data-sort="created" class="on">最新登入</button>
-          <button data-sort="birthday">生日月份</button>
-          <button data-sort="lastTreatment">最久未回訪</button>
+    <!-- 預約管理 -->
+    <div id="view-booking" style="display:none">
+      <div class="wrap-wide">
+        <div class="card">
+          <h2>預約申請 <span class="hint" id="reqCount" style="font-weight:400"></span></h2>
+          <p class="section-note">顧客送出的申請不會佔用時段；請與顧客確認後，點「標記已約」讓該時段不可再被選，並自行通知顧客。</p>
+          <div id="reqList"></div>
+        </div>
+
+        <div class="card">
+          <h2>開放時段管理</h2>
+          <p class="section-note">點日期設定「可預約／休假／尚未開放」，可預約日再新增時段。</p>
+          <div class="editor-day">
+            <div class="cal-wrap">
+              <div class="cal-nav">
+                <button id="admCalPrev" aria-label="上個月">‹</button>
+                <span class="range" id="admCalRange"></span>
+                <button id="admCalNext" aria-label="下個月">›</button>
+              </div>
+              <div id="admCal"></div>
+              <div class="cal-legend">
+                <span><i style="background:#fff;border:1px solid var(--accent)"></i>可預約</span>
+                <span><i style="background:repeating-linear-gradient(45deg,#efe7df,#efe7df 3px,#f6f0ea 3px,#f6f0ea 6px)"></i>休假</span>
+                <span><i style="background:#f4eee8"></i>尚未開放</span>
+              </div>
+            </div>
+            <div class="day-panel" id="dayPanel"><p class="hint">點左側日期進行設定</p></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>價目表管理</h2>
+          <p class="section-note">在此新增／修改的項目會即時顯示在預約網站的價目表（修改後點其他處自動儲存）。</p>
+          <div id="priceEditor"></div>
         </div>
       </div>
-
-      <div class="grid" id="grid"></div>
-      <div class="empty" id="empty" style="display:none">目前還沒有顧客資料</div>
     </div>
   </div>
 

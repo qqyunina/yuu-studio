@@ -101,6 +101,83 @@ create policy "authed manage photos" on storage.objects
   using (bucket_id = 'photos') with check (bucket_id = 'photos');
 
 -- ============================================================
+-- 預約系統
+-- ============================================================
+
+-- 每日狀態：有列 = 你設定過；status 'available' 可預約、'off' 休假日
+-- 沒有列的日期 = 尚未開放預約（預設）
+create table if not exists public.booking_days (
+  date date primary key,
+  status text not null default 'available',
+  updated_at timestamptz default now()
+);
+
+-- 可預約時段；is_booked = true 表示你已標記為已約（顧客不可再選）
+create table if not exists public.booking_slots (
+  id uuid primary key default gen_random_uuid(),
+  date date not null,
+  time text not null,
+  is_booked boolean default false,
+  created_at timestamptz default now()
+);
+create index if not exists idx_slots_date on public.booking_slots(date);
+
+-- 顧客預約申請（送出僅為申請，不會佔用時段）
+create table if not exists public.booking_requests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz default now(),
+  name text not null,
+  phone text not null,
+  read_notes boolean default false,      -- 是否詳閱術前注意事項
+  prev_tattoo text,                       -- 眉毛是否做過紋繡：否(首次)/是
+  prev_tattoo_note text,
+  preferred text[] default '{}',          -- 勾選的時段，如 ["2026-08-01 14:00"]
+  status text default 'pending',          -- pending / confirmed / cancelled
+  owner_note text
+);
+
+-- 價目表（後台可編輯）
+create table if not exists public.price_items (
+  id uuid primary key default gen_random_uuid(),
+  sort int default 0,
+  name text,
+  price text,
+  note text,
+  created_at timestamptz default now()
+);
+
+alter table public.booking_days enable row level security;
+alter table public.booking_slots enable row level security;
+alter table public.booking_requests enable row level security;
+alter table public.price_items enable row level security;
+
+-- 日曆狀態、時段、價目表：任何人可讀（顧客看得到）；只有闆娘能改
+do $$
+declare t text;
+begin
+  foreach t in array array['booking_days','booking_slots','price_items'] loop
+    execute format('drop policy if exists "public read %1$s" on public.%1$s', t);
+    execute format('create policy "public read %1$s" on public.%1$s for select to anon, authenticated using (true)', t);
+    execute format('drop policy if exists "authed write %1$s" on public.%1$s', t);
+    execute format('create policy "authed write %1$s" on public.%1$s for all to authenticated using (true) with check (true)', t);
+  end loop;
+end $$;
+
+-- 預約申請：任何人可送出(insert)，只有闆娘能讀取/修改/刪除
+drop policy if exists "public insert requests" on public.booking_requests;
+create policy "public insert requests" on public.booking_requests
+  for insert to anon, authenticated with check (true);
+drop policy if exists "authed read requests" on public.booking_requests;
+create policy "authed read requests" on public.booking_requests
+  for select to authenticated using (true);
+drop policy if exists "authed update requests" on public.booking_requests;
+create policy "authed update requests" on public.booking_requests
+  for update to authenticated using (true) with check (true);
+drop policy if exists "authed delete requests" on public.booking_requests;
+create policy "authed delete requests" on public.booking_requests
+  for delete to authenticated using (true);
+
+-- ============================================================
 -- 完成後：
 -- 1. Authentication → Users → 手動新增一位闆娘帳號 (email + 密碼)
 -- 2. Authentication → Providers → Email：關閉「Allow new users to sign up」
