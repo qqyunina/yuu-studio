@@ -40,20 +40,26 @@ create table if not exists public.treatments (
   date date,
   retouch_terms text,               -- 補色期限（方案）
   next_retouch_date date,           -- 下次建議補色日（用於提醒）
-  pigment_needle text,              -- 色乳 / 針
+  pigment_needle text,              -- 色乳
+  needle text,                      -- 針
   amount numeric,                   -- 金額
   notes text,                       -- 備註
   signature text                    -- 顧客簽名 (data URL, 選填)
 );
+-- 既有資料表補上 needle（重跑此檔可安全套用）
+alter table public.treatments add column if not exists needle text;
 
 create table if not exists public.photos (
   id uuid primary key default gen_random_uuid(),
   customer_id uuid references public.customers(id) on delete cascade,
+  treatment_id uuid references public.treatments(id) on delete cascade,  -- 歸屬的施作記錄
   created_at timestamptz default now(),
   path text not null,               -- Storage 內的檔案路徑
   type text default 'other',
   is_profile boolean default false
 );
+-- 既有資料表補上 treatment_id（重跑此檔可安全套用）
+alter table public.photos add column if not exists treatment_id uuid references public.treatments(id) on delete cascade;
 
 create index if not exists idx_treatments_customer on public.treatments(customer_id);
 create index if not exists idx_photos_customer on public.photos(customer_id);

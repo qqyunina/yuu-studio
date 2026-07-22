@@ -169,7 +169,7 @@ mask.addEventListener('click', (e) => { if (e.target === mask) closeModal(); });
 $('mTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('button'); if (!btn) return;
   $('mTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
-  ['info', 'rec', 'photo'].forEach((t) => ($(`tab-${t}`).style.display = t === btn.dataset.tab ? '' : 'none'));
+  ['info', 'rec'].forEach((t) => ($(`tab-${t}`).style.display = t === btn.dataset.tab ? '' : 'none'));
 });
 
 async function loadCurrent(id) {
@@ -195,7 +195,7 @@ async function openCustomer(id) {
   $('mName').textContent = current.name;
   renderWarn();
   $('mTabs').querySelector('button').click();
-  renderInfo(); renderRecords(); renderPhotos();
+  renderInfo(); renderRecords();
   mask.classList.add('show');
 }
 function renderWarn() {
@@ -287,37 +287,70 @@ async function deleteCustomer() {
 // ---------- 施作記錄 ----------
 function renderRecords() {
   const c = current;
-  const rows = c.treatments.map((t) => `
-    <tr>
-      <td>${esc(t.date)}</td>
-      <td>${esc(t.retouch_terms || '—')}${t.next_retouch_date ? `<div class="hint">下次補色：${esc(t.next_retouch_date)}</div>` : ''}</td>
-      <td>${esc(t.pigment_needle || '—')}</td>
-      <td>${money(t.amount)}</td>
-      <td>${esc(t.notes || '')}</td>
-      <td style="white-space:nowrap">
-        ${t.signature ? `<button class="btn btn-ghost btn-sm sigView" data-id="${t.id}">簽名</button>` : ''}
-        <button class="btn btn-danger btn-sm delRec" data-id="${t.id}">刪</button>
-      </td>
-    </tr>`).join('');
+  const cards = c.treatments.map((t) => {
+    const photos = c.photos.filter((p) => p.treatment_id === t.id);
+    const thumbs = photos.map((p) => `
+      <div class="photo-item">${p.is_profile ? '<span class="pbadge">封面</span>' : ''}
+        <img src="${state.signed[p.path] || ''}" loading="lazy" />
+        <div class="pacts">${p.is_profile ? '' : `<button class="setProf" data-id="${p.id}">設封面</button>`}
+        <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div>
+      </div>`).join('');
+    return `<div class="rec-card">
+      <div class="rec-head"><b>${esc(t.date)}</b>
+        <span style="display:flex; gap:6px">
+          ${t.signature ? `<button class="btn btn-ghost btn-sm sigView" data-id="${t.id}">簽名</button>` : ''}
+          <button class="btn btn-danger btn-sm delRec" data-id="${t.id}">刪除</button>
+        </span></div>
+      <dl class="kv" style="margin-top:10px">
+        <dt>補色期限</dt><dd>${esc(t.retouch_terms || '—')}${t.next_retouch_date ? `<div class="hint">下次補色：${esc(t.next_retouch_date)}</div>` : ''}</dd>
+        <dt>色乳</dt><dd>${esc(t.pigment_needle || '—')}</dd>
+        <dt>針</dt><dd>${esc(t.needle || '—')}</dd>
+        <dt>金額</dt><dd>${money(t.amount)}</dd>
+        <dt>備註</dt><dd>${esc(t.notes || '—')}</dd>
+      </dl>
+      <div class="rec-photos">
+        <div class="photo-grid">${thumbs}</div>
+        <label class="upload-drop rec-upload" data-tid="${t.id}">📷 上傳這次的照片（可多張）
+          <input type="file" accept="image/*" multiple hidden /></label>
+      </div></div>`;
+  }).join('');
   $('tab-rec').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
       <span class="hint">共 ${c.treatments.length} 筆施作記錄</span>
       <button class="btn btn-sm" id="addRec">＋ 新增施作記錄</button>
     </div>
-    ${c.treatments.length ? `<div style="overflow-x:auto"><table class="rec">
-      <thead><tr><th>日期</th><th>補色期限</th><th>色乳/針</th><th>金額</th><th>備註</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>` : '<div class="empty" style="padding:30px">尚無施作記錄</div>'}`;
+    ${c.treatments.length ? cards : '<div class="empty" style="padding:30px">尚無施作記錄</div>'}`;
   $('addRec').addEventListener('click', addRecordDialog);
   $('tab-rec').querySelectorAll('.delRec').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('確定刪除這筆施作記錄？')) return;
+    if (!confirm('確定刪除這筆施作記錄？（含此記錄的照片）')) return;
+    const ps = current.photos.filter((p) => p.treatment_id === b.dataset.id);
+    if (ps.length) await supabase.storage.from('photos').remove(ps.map((p) => p.path));
     const { error } = await supabase.from('treatments').delete().eq('id', b.dataset.id);
     if (error) return showToast(error.message, true);
-    await loadCurrent(c.id); renderRecords(); await refresh(); showToast('已刪除');
+    await loadCurrent(current.id); renderRecords(); await refresh(); showToast('已刪除');
   }));
   $('tab-rec').querySelectorAll('.sigView').forEach((b) => b.addEventListener('click', () => {
     const t = current.treatments.find((x) => x.id === b.dataset.id);
     openDialog('顧客簽名', `<img src="${t.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`);
   }));
+  $('tab-rec').querySelectorAll('.setProf').forEach((b) => b.addEventListener('click', async () => {
+    await supabase.from('photos').update({ is_profile: false }).eq('customer_id', current.id);
+    await supabase.from('photos').update({ is_profile: true }).eq('id', b.dataset.id);
+    await loadCurrent(current.id); renderRecords(); await refresh();
+  }));
+  $('tab-rec').querySelectorAll('.delPhoto').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('刪除這張照片？')) return;
+    await supabase.storage.from('photos').remove([b.dataset.path]);
+    await supabase.from('photos').delete().eq('id', b.dataset.id);
+    const remain = current.photos.filter((x) => x.id !== b.dataset.id);
+    if (remain.length && !remain.some((x) => x.is_profile)) {
+      await supabase.from('photos').update({ is_profile: true }).eq('id', remain[0].id);
+    }
+    await loadCurrent(current.id); renderRecords(); await refresh();
+  }));
+  $('tab-rec').querySelectorAll('.rec-upload').forEach((drop) => {
+    drop.querySelector('input').addEventListener('change', (e) => uploadPhotos(e.target.files, drop.dataset.tid));
+  });
 }
 
 function addRecordDialog() {
@@ -326,7 +359,8 @@ function addRecordDialog() {
     <label>施作日期</label><input type="date" id="r_date" value="${today}" />
     <label>補色期限（方案）</label><input id="r_terms" placeholder="例：半年 $2000／一年 $3500" />
     <label>下次建議補色日（選填，用於提醒）</label><input type="date" id="r_next" />
-    <label>色乳 / 針</label><input id="r_pig" placeholder="例：黑咖／34收" />
+    <div class="inline"><div class="grow"><label>色乳</label><input id="r_pig" placeholder="例：黑咖" /></div>
+    <div class="grow"><label>針</label><input id="r_needle" placeholder="例：34收" /></div></div>
     <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" placeholder="0" /></div></div>
     <label>備註</label><input id="r_notes" placeholder="例：Dcard Model、補型、定金 $1000…" />
     <label>顧客簽名（選填，顧客在場時可當場簽）</label>
@@ -338,7 +372,7 @@ function addRecordDialog() {
   $('r_save').addEventListener('click', async () => {
     const rec = {
       customer_id: current.id, date: $('r_date').value || today, retouch_terms: $('r_terms').value,
-      next_retouch_date: $('r_next').value || null, pigment_needle: $('r_pig').value,
+      next_retouch_date: $('r_next').value || null, pigment_needle: $('r_pig').value, needle: $('r_needle').value,
       amount: $('r_amt').value === '' ? null : Number($('r_amt').value), notes: $('r_notes').value,
       signature: pad.toDataURL(),
     };
@@ -348,44 +382,10 @@ function addRecordDialog() {
   });
 }
 
-// ---------- 照片 ----------
-function renderPhotos() {
-  const c = current;
-  const items = c.photos.map((p) => {
-    const url = state.signed[p.path] || '';
-    return `<div class="photo-item">${p.is_profile ? '<span class="pbadge">封面</span>' : ''}
-      <img src="${url}" loading="lazy" />
-      <div class="pacts">${p.is_profile ? '' : `<button class="setProf" data-id="${p.id}">設為封面</button>`}
-      <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div></div>`;
-  }).join('');
-  $('tab-photo').innerHTML = `
-    <label class="upload-drop" id="dropZone">📷 點此上傳顧客照片（可一次多張）
-      <input type="file" id="fileInput" accept="image/*" multiple hidden /></label>
-    <div id="upStatus" class="hint" style="margin:8px 0"></div>
-    <div class="photo-grid" style="margin-top:14px">${items || '<div class="hint">尚無照片</div>'}</div>`;
-  $('dropZone').addEventListener('click', () => $('fileInput').click());
-  $('fileInput').addEventListener('change', (e) => uploadPhotos(e.target.files));
-  $('tab-photo').querySelectorAll('.setProf').forEach((b) => b.addEventListener('click', async () => {
-    await supabase.from('photos').update({ is_profile: false }).eq('customer_id', c.id);
-    await supabase.from('photos').update({ is_profile: true }).eq('id', b.dataset.id);
-    await loadCurrent(c.id); renderPhotos(); await refresh();
-  }));
-  $('tab-photo').querySelectorAll('.delPhoto').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('刪除這張照片？')) return;
-    await supabase.storage.from('photos').remove([b.dataset.path]);
-    await supabase.from('photos').delete().eq('id', b.dataset.id);
-    // 若刪掉封面，讓其他照片遞補
-    const remain = c.photos.filter((x) => x.id !== b.dataset.id);
-    if (remain.length && !remain.some((x) => x.is_profile)) {
-      await supabase.from('photos').update({ is_profile: true }).eq('id', remain[0].id);
-    }
-    await loadCurrent(c.id); renderPhotos(); await refresh();
-  }));
-}
-
-async function uploadPhotos(files) {
+// ---------- 照片上傳（歸屬到某一筆施作記錄） ----------
+async function uploadPhotos(files, treatmentId) {
   if (!files || !files.length) return;
-  $('upStatus').textContent = '上傳中…';
+  showToast('上傳中…');
   try {
     let n = 0;
     for (const f of files) {
@@ -394,12 +394,12 @@ async function uploadPhotos(files) {
       const up = await supabase.storage.from('photos').upload(path, f, { contentType: f.type, upsert: false });
       if (up.error) throw up.error;
       const isFirst = current.photos.length === 0 && n === 0;
-      const ins = await supabase.from('photos').insert({ customer_id: current.id, path, type: 'other', is_profile: isFirst });
+      const ins = await supabase.from('photos').insert({ customer_id: current.id, treatment_id: treatmentId || null, path, type: 'other', is_profile: isFirst });
       if (ins.error) throw ins.error;
       n++;
     }
-    await loadCurrent(current.id); renderPhotos(); await refresh(); showToast(`已上傳 ${n} 張`);
-  } catch (err) { showToast('上傳失敗：' + err.message, true); $('upStatus').textContent = ''; }
+    await loadCurrent(current.id); renderRecords(); await refresh(); showToast(`已上傳 ${n} 張`);
+  } catch (err) { showToast('上傳失敗：' + err.message, true); }
 }
 
 // ---------- 通用 dialog ----------

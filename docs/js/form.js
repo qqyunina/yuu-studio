@@ -111,7 +111,7 @@ form.addEventListener('submit', async (e) => {
     <div class="card done-screen">
       <div class="mark">✓</div>
       <h2>已收到您的資料</h2>
-      <p class="section-note">感謝您的填寫，我們期待為您服務 ♡<br />YÚU STUDIO</p>
+      <p class="section-note">感謝你的填寫 ♡<br />YÚU STUDIO</p>
     </div>`;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
