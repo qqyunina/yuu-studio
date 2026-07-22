@@ -12,20 +12,15 @@
 <body>
   <div class="brand">
     <p class="logo">Y<span class="p">ÚU</span> <span class="s">STUDIO</span></p>
-    <p class="sub">半永久紋繡定妝 ・ 線上預約</p>
+    <p class="sub">線上預約</p>
   </div>
 
   <div class="wrap">
-    <!-- 價目表 -->
-    <div class="card">
-      <h2>價目表</h2>
-      <div class="price-list" id="priceList"><p class="hint">載入中…</p></div>
-    </div>
-
     <!-- 日曆 -->
     <div class="card">
       <h2>選擇預約日期</h2>
-      <p class="section-note">點選「可預約」的日期查看時段，可跨日勾選 2～3 個方便的時間供安排。</p>
+      <p class="section-note">點選「可預約」的日期查看時段，可同日、跨日勾選 2～3 個方便的時間供安排。</p>
+      <div class="policy" style="margin-bottom:14px">✨ 首次霧眉將預留約 <b>2.5 小時</b>，請預留充足時間。</div>
       <div class="cal-nav">
         <button id="calPrev" aria-label="上一個月">‹</button>
         <span class="range" id="calRange"></span>
@@ -53,21 +48,24 @@
       <input type="text" name="name" required />
       <label>電話 <span class="req">*</span></label>
       <input type="tel" name="phone" inputmode="numeric" required />
+      <label>LINE ID</label>
+      <input type="text" name="line" placeholder="方便聯繫的 LINE ID" />
 
       <label>眉毛是否做過任一紋繡項目 <span class="req">*</span></label>
       <div class="chips" data-single="prevTattoo">
         <label class="chip"><input type="radio" name="prevTattoo" value="否（首次）" checked />否（首次）</label>
         <label class="chip"><input type="radio" name="prevTattoo" value="是" />是</label>
       </div>
-      <input type="text" name="prevTattooNote" placeholder="若非首次、尚有色素殘留，請於 LINE/IG 傳素顏睜眼清晰照供評估" style="margin-top:8px; display:none" data-show-when="prevTattoo=是" />
+      <p class="hint" style="margin-top:8px; display:none" data-show-when="prevTattoo=是">
+        若非首次霧眉、尚有色素殘留，請先傳正面清晰無美肌、睜眼、素眉的照片評估是否能施作喲！
+      </p>
 
       <label class="chip" style="margin-top:16px; border-color:var(--accent)">
         <input type="checkbox" id="readNotes" /> 我已詳閱術前注意事項
       </label>
-      <p class="hint">尚未看過？可先閱讀 <a href="index.html" target="_blank">術前確認與注意事項 ↗</a></p>
+      <p class="hint">可先閱讀 <a href="#" id="notesLink">霧眉前注意事項 ↗</a></p>
 
       <div class="policy" style="margin:16px 0">
-        · 首次霧眉將預留約 <b>2.5 小時</b>，請預留充足時間。<br />
         · 預約將收取 <b>定金 $1000</b>，待回覆確認時間、完成訂金匯款才算預約成功。<br />
         · 欲更改時間請 <b>至少提前 3 天</b> 告知。<br />
         · 預約當日取消、消失、遲到 15 分鐘以上，<b>定金將不退還，或取消免費補色資格</b>。
@@ -76,6 +74,23 @@
       <button type="submit" class="btn btn-block" id="bookSubmit">送出預約申請</button>
       <p class="hint" style="text-align:center; margin-top:10px">送出後為「申請」狀態，工作室確認時間並通知您後才完成預約 ♡</p>
     </form>
+  </div>
+
+  <!-- 霧眉前注意事項 dialog -->
+  <div class="modal-mask" id="notesMask">
+    <div class="modal" style="max-width:560px">
+      <div class="modal-head"><h2>霧眉前注意事項</h2><button class="close-x" id="notesClose">&times;</button></div>
+      <div class="modal-body">
+        <div class="notes-doc">
+          <p>🚫 前三天盡量不要喝酒、熬夜，可能會導致皮膚較敏感以及影響留色哦～</p>
+          <p>🚫 前兩週避免使用酸類、美白產品，近期若有進行醫美也請提出討論！</p>
+          <p>🚫 避免過度修剪眉毛，盡量保留原生毛流，在眉型設計上可以更自然以及符合自身輪廓。</p>
+          <p>👉 若平時有畫眉習慣，當天可以和平常一樣帶妝來，可以幫助溝通、找到你／妳最滿意的客製化眉型哦！</p>
+          <p class="warn">⚠️ <b>特別注意</b>：未滿 18 歲、心臟病、糖尿病、蟹足腫、懷孕、傳染性疾病、蠶豆症、色料過敏、凝血功能異常問題……等等，以上體質不適合操作。</p>
+          <p class="warn">⚠️ 因每個人骨相、肌肉、臉型不可能 100% 對稱，眉型設計會以協調為主，當天在操作前都有討論空間～雙方達成共識才會開始操作，若有任何問題請在當下直接提出討論哦！</p>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>

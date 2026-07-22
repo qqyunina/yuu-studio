@@ -44,23 +44,27 @@ function renderRequests() {
     const slots = (r.preferred || []).map((k) => {
       const s = findSlot(k);
       const booked = s && s.is_booked;
-      return `<button class="btn btn-sm req-slot-btn ${booked ? 'btn-ghost' : ''}" data-mark="${esc(k)}" data-id="${r.id}" ${booked ? 'disabled' : ''}>${esc(k.replace(/-/g, '/'))}${booked ? '（已約）' : ' ✓標記已約'}</button>`;
+      const gone = !s;
+      return `<button class="btn btn-sm req-slot-btn ${booked ? '' : 'btn-ghost'}" data-toggle="${esc(k)}" data-req="${r.id}" data-booked="${booked ? 1 : 0}" ${gone ? 'disabled' : ''}>${esc(k.replace(/-/g, '/'))}${gone ? '（時段已刪）' : booked ? '　✓已約，點此取消' : '　標記已約'}</button>`;
     }).join('');
+    const cancelBtn = r.status === 'cancelled'
+      ? `<button class="btn btn-ghost btn-sm" data-restore="${r.id}">恢復待處理</button>`
+      : `<button class="btn btn-ghost btn-sm" data-cancel="${r.id}">取消預約</button>`;
     return `<div class="req-card ${r.status}">
       <div class="req-head"><span class="who">${esc(r.name)}　${esc(r.phone)}</span>
         <span class="req-status ${r.status}">${{ pending: '待處理', confirmed: '已確認', cancelled: '已取消' }[r.status]}</span></div>
-      <div class="hint">送出：${esc((r.created_at || '').slice(0, 16).replace('T', ' '))}　｜　術前注意事項：${r.read_notes ? '已閱讀' : '未確認'}　｜　紋繡經驗：${esc(r.prev_tattoo || '')}${r.prev_tattoo_note ? '（' + esc(r.prev_tattoo_note) + '）' : ''}</div>
-      <div style="margin-top:8px">勾選時段（點下方按鈕標記為已約並確認）：<br />${slots || '—'}</div>
+      <div class="hint">送出：${esc((r.created_at || '').slice(0, 16).replace('T', ' '))}　｜　LINE：${esc(r.line_id || '—')}　｜　術前注意事項：${r.read_notes ? '已閱讀' : '未確認'}　｜　紋繡經驗：${esc(r.prev_tattoo || '')}</div>
+      <div style="margin-top:8px">顧客勾選的時段（點按鈕切換「已約／取消」，標記已約會同時把此申請設為已確認）：<br />${slots || '—'}</div>
       <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
-        <button class="btn btn-ghost btn-sm" data-confirm="${r.id}">標記已確認</button>
-        <button class="btn btn-ghost btn-sm" data-cancel="${r.id}">取消</button>
+        ${cancelBtn}
         <button class="btn btn-danger btn-sm" data-del="${r.id}">刪除</button>
       </div></div>`;
   }).join('');
 
-  $('reqList').querySelectorAll('[data-mark]').forEach((b) => b.addEventListener('click', () => markSlotBooked(b.dataset.mark, b.dataset.id)));
-  $('reqList').querySelectorAll('[data-confirm]').forEach((b) => b.addEventListener('click', () => setReqStatus(b.dataset.confirm, 'confirmed')));
+  $('reqList').querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () =>
+    toggleSlotBooked(b.dataset.toggle, b.dataset.req, b.dataset.booked === '1')));
   $('reqList').querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', () => setReqStatus(b.dataset.cancel, 'cancelled')));
+  $('reqList').querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', () => setReqStatus(b.dataset.restore, 'pending')));
   $('reqList').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('刪除這筆預約申請？')) return;
     await supabase.from('booking_requests').delete().eq('id', b.dataset.del);
@@ -72,13 +76,21 @@ function findSlot(key) {
   const [date, time] = key.split(' ');
   return (d.slots[date] || []).find((s) => s.time === time) || null;
 }
-async function markSlotBooked(key, reqId) {
+async function toggleSlotBooked(key, reqId, currentlyBooked) {
   const s = findSlot(key);
-  if (!s) return toastFn('找不到對應時段（可能已被調整），請到下方時段管理處理', true);
-  await supabase.from('booking_slots').update({ is_booked: true }).eq('id', s.id);
-  await supabase.from('booking_requests').update({ status: 'confirmed' }).eq('id', reqId);
+  if (!s) return toastFn('找不到對應時段（可能已被刪除）', true);
+  const nowBooked = !currentlyBooked;
+  await supabase.from('booking_slots').update({ is_booked: nowBooked }).eq('id', s.id);
+  if (nowBooked) {
+    await supabase.from('booking_requests').update({ status: 'confirmed' }).eq('id', reqId);
+    toastFn('已標記為已約並確認，記得通知顧客 ♡');
+  } else {
+    const req = d.requests.find((r) => r.id === reqId);
+    const stillBooked = (req?.preferred || []).some((k) => { if (k === key) return false; const ss = findSlot(k); return ss && ss.is_booked; });
+    if (!stillBooked) await supabase.from('booking_requests').update({ status: 'pending' }).eq('id', reqId);
+    toastFn('已取消該時段的已約');
+  }
   await refreshBooking();
-  toastFn('已標記為已約並確認，記得通知顧客 ♡');
 }
 async function setReqStatus(id, status) {
   await supabase.from('booking_requests').update({ status }).eq('id', id);

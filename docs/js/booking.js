@@ -36,6 +36,7 @@ async function loadData() {
 }
 
 function renderPrices(items) {
+  if (!$('priceList')) return; // 目前預約頁未顯示價目表
   if (!items.length) { $('priceList').innerHTML = '<p class="hint">價目表準備中，歡迎私訊詢問 ♡</p>'; return; }
   const groups = []; const map = {};
   items.forEach((p) => {
@@ -139,6 +140,12 @@ $('calNext').addEventListener('click', () => { state.base = addMonths(state.base
 // ---------- 表單 chips ----------
 function syncChips() { document.querySelectorAll('.chip').forEach((c) => { const i = c.querySelector('input'); if (i) c.classList.toggle('on', i.checked); }); }
 document.querySelectorAll('.chips[data-single]').forEach((g) => g.addEventListener('change', () => { syncChips(); updateConditionals(); }));
+// 「我已詳閱」勾選框視覺同步（獨立於上方選項）
+$('readNotes').addEventListener('change', (e) => e.target.closest('.chip').classList.toggle('on', e.target.checked));
+// 霧眉前注意事項 dialog
+$('notesLink').addEventListener('click', (e) => { e.preventDefault(); $('notesMask').classList.add('show'); });
+$('notesClose').addEventListener('click', () => $('notesMask').classList.remove('show'));
+$('notesMask').addEventListener('click', (e) => { if (e.target === $('notesMask')) $('notesMask').classList.remove('show'); });
 function updateConditionals() {
   document.querySelectorAll('[data-show-when]').forEach((el) => {
     const [name, cond] = el.dataset.showWhen.split('=');
@@ -159,9 +166,9 @@ $('bookForm').addEventListener('submit', async (e) => {
   if (!configured) return showToast('系統尚未設定完成，請聯繫工作室', true);
 
   const rec = {
-    name: f.name.value.trim(), phone: f.phone.value.trim(), read_notes: true,
+    name: f.name.value.trim(), phone: f.phone.value.trim(), line_id: f.line.value.trim(), read_notes: true,
     prev_tattoo: (f.querySelector('[name="prevTattoo"]:checked') || {}).value || '否（首次）',
-    prev_tattoo_note: f.prevTattooNote.value, preferred: state.picked.slice().sort(), status: 'pending',
+    preferred: state.picked.slice().sort(), status: 'pending',
   };
   const btn = $('bookSubmit'); btn.disabled = true; btn.textContent = '送出中…';
   const { error } = await supabase.from('booking_requests').insert(rec);

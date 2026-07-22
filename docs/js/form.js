@@ -58,7 +58,9 @@ function updateConditionals() {
   document.getElementById('prevExtra').style.display = prev && prev.value === '是' ? '' : 'none';
 }
 
-form.addEventListener('change', updateConditionals);
+form.addEventListener('change', () => { updateConditionals(); syncChips(); });
+document.getElementById('consent').addEventListener('change', (e) =>
+  e.target.closest('.chip').classList.toggle('on', e.target.checked));
 syncChips();
 updateConditionals();
 

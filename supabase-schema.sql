@@ -128,6 +128,7 @@ create table if not exists public.booking_requests (
   created_at timestamptz default now(),
   name text not null,
   phone text not null,
+  line_id text,                           -- LINE ID
   read_notes boolean default false,      -- 是否詳閱術前注意事項
   prev_tattoo text,                       -- 眉毛是否做過紋繡：否(首次)/是
   prev_tattoo_note text,
@@ -135,6 +136,8 @@ create table if not exists public.booking_requests (
   status text default 'pending',          -- pending / confirmed / cancelled
   owner_note text
 );
+-- 既有資料表補上 line_id（重跑此檔可安全套用）
+alter table public.booking_requests add column if not exists line_id text;
 
 -- 價目表（後台可編輯）
 create table if not exists public.price_items (
