@@ -30,8 +30,11 @@ create table if not exists public.customers (
   regular_medication_detail text,
   consent_agreed boolean default false,
   signature text,                   -- 同意書電子簽名 (data URL)
-  signed_date date
+  signed_date date,
+  admin_note text                   -- 闆娘私人備註
 );
+-- 既有資料表補上 admin_note（重跑此檔可安全套用）
+alter table public.customers add column if not exists admin_note text;
 
 create table if not exists public.treatments (
   id uuid primary key default gen_random_uuid(),

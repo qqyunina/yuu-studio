@@ -169,7 +169,7 @@ mask.addEventListener('click', (e) => { if (e.target === mask) closeModal(); });
 $('mTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('button'); if (!btn) return;
   $('mTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
-  ['info', 'rec'].forEach((t) => ($(`tab-${t}`).style.display = t === btn.dataset.tab ? '' : 'none'));
+  ['info', 'rec', 'note'].forEach((t) => ($(`tab-${t}`).style.display = t === btn.dataset.tab ? '' : 'none'));
 });
 
 async function loadCurrent(id) {
@@ -195,7 +195,7 @@ async function openCustomer(id) {
   $('mName').textContent = current.name;
   renderWarn();
   $('mTabs').querySelector('button').click();
-  renderInfo(); renderRecords();
+  renderInfo(); renderRecords(); renderNote();
   mask.classList.add('show');
 }
 function renderWarn() {
@@ -401,6 +401,30 @@ async function uploadPhotos(files, treatmentId) {
     }
     await loadCurrent(current.id); renderRecords(); await refresh(); showToast(`已上傳 ${n} 張`);
   } catch (err) { showToast('上傳失敗：' + err.message, true); }
+}
+
+// ---------- 顧客備註 ----------
+function renderNote() {
+  const c = current;
+  $('tab-note').innerHTML = `
+    <label>顧客備註（只有你看得到，會自動儲存）</label>
+    <textarea id="c_note" rows="10" placeholder="例：喜歡的眉型、膚況反應、聊天記事、注意事項…">${esc(c.admin_note || '')}</textarea>
+    <div style="display:flex; align-items:center; gap:12px; margin-top:12px">
+      <button class="btn btn-sm" id="c_note_save">儲存備註</button>
+      <span class="hint" id="c_note_status"></span>
+    </div>`;
+  const ta = $('c_note');
+  const save = async () => {
+    const val = ta.value;
+    if (val === (current.admin_note || '')) return;
+    const { error } = await supabase.from('customers').update({ admin_note: val, updated_at: new Date().toISOString() }).eq('id', current.id);
+    if (error) return showToast('備註儲存失敗：' + error.message, true);
+    current.admin_note = val;
+    $('c_note_status').textContent = '已儲存 ✓';
+    setTimeout(() => { const s = $('c_note_status'); if (s) s.textContent = ''; }, 2500);
+  };
+  $('c_note_save').addEventListener('click', save);
+  ta.addEventListener('blur', save);
 }
 
 // ---------- 照片放大檢視 + 下載 ----------
