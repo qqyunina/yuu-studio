@@ -291,7 +291,7 @@ function renderRecords() {
     const photos = c.photos.filter((p) => p.treatment_id === t.id);
     const thumbs = photos.map((p) => `
       <div class="photo-item">${p.is_profile ? '<span class="pbadge">封面</span>' : ''}
-        <img src="${state.signed[p.path] || ''}" loading="lazy" />
+        <img class="viewPhoto" data-path="${esc(p.path)}" src="${state.signed[p.path] || ''}" loading="lazy" />
         <div class="pacts">${p.is_profile ? '' : `<button class="setProf" data-id="${p.id}">設封面</button>`}
         <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div>
       </div>`).join('');
@@ -333,6 +333,7 @@ function renderRecords() {
     const t = current.treatments.find((x) => x.id === b.dataset.id);
     openDialog('顧客簽名', `<img src="${t.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`);
   }));
+  $('tab-rec').querySelectorAll('.viewPhoto').forEach((img) => img.addEventListener('click', () => viewPhoto(img.dataset.path)));
   $('tab-rec').querySelectorAll('.setProf').forEach((b) => b.addEventListener('click', async () => {
     await supabase.from('photos').update({ is_profile: false }).eq('customer_id', current.id);
     await supabase.from('photos').update({ is_profile: true }).eq('id', b.dataset.id);
@@ -401,6 +402,38 @@ async function uploadPhotos(files, treatmentId) {
     await loadCurrent(current.id); renderRecords(); await refresh(); showToast(`已上傳 ${n} 張`);
   } catch (err) { showToast('上傳失敗：' + err.message, true); }
 }
+
+// ---------- 照片放大檢視 + 下載 ----------
+async function viewPhoto(path) {
+  let url = state.signed[path];
+  if (!url) {
+    const { data } = await supabase.storage.from('photos').createSignedUrl(path, 3600);
+    url = data?.signedUrl;
+    if (url) state.signed[path] = url;
+  }
+  if (!url) return showToast('無法載入照片', true);
+  const lb = $('lightbox');
+  $('lbImg').src = url;
+  lb.classList.add('show');
+  $('lbSave').onclick = async () => {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = path.split('/').pop() || 'photo.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch { window.open(url, '_blank'); }
+  };
+}
+(function initLightbox() {
+  const lb = $('lightbox');
+  const close = () => { lb.classList.remove('show'); $('lbImg').src = ''; };
+  $('lbClose').addEventListener('click', close);
+  lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('show')) close(); });
+})();
 
 // ---------- 通用 dialog ----------
 const dmask = $('dialogMask');

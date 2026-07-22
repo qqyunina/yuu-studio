@@ -277,11 +277,21 @@ table.rec tr:last-child td { border-bottom: none; }
 
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .photo-item { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
-.photo-item img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.photo-item img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; }
 .photo-item .pbadge { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #fff; font-size: 0.68rem; padding: 2px 7px; border-radius: 5px; }
 .photo-item .pacts { position: absolute; bottom: 0; left: 0; right: 0; display: flex; background: rgba(61,52,48,0.62); }
 .photo-item .pacts button { flex: 1; border: none; background: none; color: #fff; font-size: 0.72rem; padding: 6px 2px; cursor: pointer; }
 .photo-item .pacts button:hover { background: rgba(0,0,0,0.25); }
+
+/* 照片放大檢視 */
+.lightbox { display: none; position: fixed; inset: 0; z-index: 200; background: rgba(30,24,21,0.9);
+  align-items: center; justify-content: center; flex-direction: column; gap: 18px; padding: 24px; }
+.lightbox.show { display: flex; }
+.lightbox img { max-width: 92vw; max-height: 78vh; object-fit: contain; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+.lb-close { position: absolute; top: 16px; right: 20px; background: none; border: none; color: #fff;
+  font-size: 2rem; line-height: 1; cursor: pointer; opacity: 0.85; }
+.lb-close:hover { opacity: 1; }
+.lb-save { padding: 10px 22px; }
 
 .rec-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; box-shadow: var(--shadow-sm); }
 .rec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
