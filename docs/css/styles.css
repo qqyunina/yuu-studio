@@ -353,7 +353,7 @@ table.rec tr:last-child td { border-bottom: none; }
   aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative;
   border-radius: 10px; font-size: 0.9rem; border: 1px solid transparent;
 }
-.cal-cell.empty { visibility: hidden; }
+.cal-cell.empty { visibility: hidden; aspect-ratio: auto; }
 .cal-cell.closed { color: #c9beb4; background: #f4eee8; }           /* 尚未開放 */
 .cal-cell.off { color: var(--muted); background: repeating-linear-gradient(45deg, #efe7df, #efe7df 4px, #f6f0ea 4px, #f6f0ea 8px); }  /* 休假 */
 .cal-cell.available { background: var(--surface); border-color: var(--accent); color: var(--ink); cursor: pointer; font-weight: 500; }

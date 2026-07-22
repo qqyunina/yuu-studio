@@ -104,14 +104,14 @@ function renderCal() {
   const firstDow = new Date(b.y, b.m - 1, 1).getDay();
   const dim = new Date(b.y, b.m, 0).getDate();
   let cells = DOW.map((x) => `<div class="dow">${x}</div>`).join('');
-  for (let i = 0; i < firstDow; i++) cells += '<div class="cal-cell empty"></div>';
   for (let day = 1; day <= dim; day++) {
     const date = ymd(b.y, b.m, day);
     const past = date < d.today;
     const st = past ? 'closed' : (d.days[date] || 'closed');
     const nSlots = (d.slots[date] || []).length;
     const cls = ['cal-cell', st, date === d.today ? 'today' : '', date === d.panelDate ? 'selected' : ''].filter(Boolean).join(' ');
-    cells += `<div class="${cls}" ${past ? '' : `data-date="${date}"`} style="${past ? '' : 'cursor:pointer'}">${day}${nSlots ? `<span class="picked"></span>` : ''}</div>`;
+    const style = [past ? '' : 'cursor:pointer', day === 1 && firstDow > 0 ? `grid-column-start:${firstDow + 1}` : ''].filter(Boolean).join(';');
+    cells += `<div class="${cls}" ${past ? '' : `data-date="${date}"`} style="${style}">${day}${nSlots ? `<span class="picked"></span>` : ''}</div>`;
   }
   $('admCal').innerHTML = `<div class="cal-grid">${cells}</div>`;
   $('admCal').querySelectorAll('.cal-cell[data-date]').forEach((el) => el.addEventListener('click', () => openDayPanel(el.dataset.date)));

@@ -83,7 +83,6 @@ function monthHtml(y, m) {
   const firstDow = new Date(y, m - 1, 1).getDay();
   const dim = new Date(y, m, 0).getDate();
   let cells = '';
-  for (let i = 0; i < firstDow; i++) cells += '<div class="cal-cell empty"></div>';
   for (let d = 1; d <= dim; d++) {
     const date = ymd(y, m, d);
     const st = statusOf(date);
@@ -92,7 +91,8 @@ function monthHtml(y, m) {
     const hasPick = state.picked.some((p) => p.startsWith(date + ' '));
     const cls = ['cal-cell', st, date === state.today ? 'today' : '', date === state.expanded ? 'selected' : '', full ? 'full' : ''].filter(Boolean).join(' ');
     const clickable = st === 'available';
-    cells += `<div class="${cls}" ${clickable ? `data-date="${date}"` : ''}>${d}${hasPick ? '<span class="picked"></span>' : ''}</div>`;
+    const offset = d === 1 && firstDow > 0 ? ` style="grid-column-start:${firstDow + 1}"` : '';
+    cells += `<div class="${cls}"${offset} ${clickable ? `data-date="${date}"` : ''}>${d}${hasPick ? '<span class="picked"></span>' : ''}</div>`;
   }
   const dow = DOW.map((x) => `<div class="dow">${x}</div>`).join('');
   return `<div class="cal-month"><h3>${y} 年 ${m} 月</h3><div class="cal-grid">${dow}${cells}</div></div>`;
