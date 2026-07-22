@@ -309,7 +309,13 @@ table.rec tr:last-child td { border-bottom: none; }
 .price-row .pname { font-weight: 500; }
 .price-row .pnote { color: var(--muted); font-size: 0.82rem; }
 .price-row .pdots { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-4px); }
-.price-row .pval { font-family: "Noto Serif TC", serif; color: var(--accent-dark); font-weight: 600; white-space: nowrap; }
+.price-row .pval { font-family: "Noto Serif TC", serif; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.price-row .porig { color: var(--accent); text-decoration: line-through; font-weight: 400; margin-right: 8px; font-size: 0.9em; }
+.price-section-h { font-family: "Noto Serif TC", serif; font-size: 1.3rem; letter-spacing: 0.15em; color: var(--ink); border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin: 20px 0 6px; }
+.price-section-h:first-child { margin-top: 4px; }
+.price-note { text-align: center; color: var(--muted); font-size: 0.82rem; line-height: 1.7; margin: 10px 0 4px; }
+.price-edit-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.price-edit-row input, .price-edit-row select { padding: 8px 10px; }
 
 /* ---------- 日曆 ---------- */
 .cal-nav { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 14px; }
@@ -324,6 +330,7 @@ table.rec tr:last-child td { border-bottom: none; }
 .cal-months { display: flex; gap: 20px; }
 .cal-month { flex: 1; min-width: 0; }
 .cal-month h3 { text-align: center; font-size: 1rem; margin: 0 0 10px; color: var(--taupe-dark); }
+@media (max-width: 640px) { .cal-month h3 { display: none; } } /* 手機單月時與上方月份標題重複 */
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-grid .dow { text-align: center; font-size: 0.72rem; color: var(--muted); padding: 4px 0; }
 .cal-cell {

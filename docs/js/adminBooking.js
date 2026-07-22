@@ -160,35 +160,44 @@ $('admCalNext').addEventListener('click', () => { d.cal = addMonths(d.cal, 1); r
 
 // ---------- 價目表管理 ----------
 function renderPrices() {
-  const rows = d.prices.map((p) => `
-    <div class="inline" style="padding:8px 0; border-bottom:1px solid var(--line); gap:8px">
-      <input class="grow" data-f="name" data-id="${p.id}" value="${esc(p.name || '')}" placeholder="項目" />
-      <input data-f="price" data-id="${p.id}" value="${esc(p.price || '')}" placeholder="價格" style="width:110px" />
-      <input class="grow" data-f="note" data-id="${p.id}" value="${esc(p.note || '')}" placeholder="說明（選填）" />
+  const row = (p) => `
+    <div class="price-edit-row" data-id="${p.id}">
+      <input type="number" data-f="sort" value="${p.sort ?? 0}" title="排序（小的在前）" style="width:56px" />
+      <input data-f="section" value="${esc(p.section || '')}" placeholder="區塊" style="width:100px" />
+      <select data-f="kind">
+        <option value="item" ${p.kind !== 'note' ? 'selected' : ''}>品項</option>
+        <option value="note" ${p.kind === 'note' ? 'selected' : ''}>說明</option>
+      </select>
+      <input class="grow" data-f="name" value="${esc(p.name || '')}" placeholder="${p.kind === 'note' ? '說明文字' : '品項名稱'}" />
+      <input data-f="original" value="${esc(p.original || '')}" placeholder="原價" style="width:84px" />
+      <input data-f="price" value="${esc(p.price || '')}" placeholder="價格" style="width:96px" />
       <button class="btn btn-danger btn-sm" data-delprice="${p.id}">刪</button>
-    </div>`).join('');
-  $('priceEditor').innerHTML = `${rows || '<p class="hint">尚無項目</p>'}
-    <div class="inline" style="margin-top:12px; gap:8px">
-      <input class="grow" id="np_name" placeholder="項目，如：公主霧眉" />
-      <input id="np_price" placeholder="價格，如：$4800" style="width:110px" />
-      <input class="grow" id="np_note" placeholder="說明（選填）" />
-      <button class="btn btn-sm" id="addPrice">新增</button>
     </div>`;
-  $('addPrice').addEventListener('click', async () => {
-    if (!$('np_name').value.trim()) return toastFn('請輸入項目名稱', true);
-    await supabase.from('price_items').insert({
-      name: $('np_name').value.trim(), price: $('np_price').value.trim(), note: $('np_note').value.trim(),
-      sort: d.prices.length,
-    });
+  $('priceEditor').innerHTML = `
+    ${d.prices.map(row).join('') || '<p class="hint">尚無項目</p>'}
+    <div class="inline" style="margin-top:12px; gap:8px">
+      <button class="btn btn-sm" id="addItem">＋ 新增品項</button>
+      <button class="btn btn-ghost btn-sm" id="addNote">＋ 新增說明文字</button>
+    </div>`;
+  const lastSection = d.prices.length ? (d.prices[d.prices.length - 1].section || '') : '';
+  const maxSort = d.prices.reduce((m, p) => Math.max(m, p.sort || 0), 0);
+  $('addItem').addEventListener('click', async () => {
+    await supabase.from('price_items').insert({ kind: 'item', section: lastSection, sort: maxSort + 10, name: '', price: '' });
+    await refreshBooking();
+  });
+  $('addNote').addEventListener('click', async () => {
+    await supabase.from('price_items').insert({ kind: 'note', section: lastSection, sort: maxSort + 10, name: '' });
     await refreshBooking();
   });
   $('priceEditor').querySelectorAll('[data-delprice]').forEach((b) => b.addEventListener('click', async () => {
     await supabase.from('price_items').delete().eq('id', b.dataset.delprice);
     await refreshBooking();
   }));
-  // 失焦即存
-  $('priceEditor').querySelectorAll('input[data-id]').forEach((inp) => inp.addEventListener('change', async () => {
-    await supabase.from('price_items').update({ [inp.dataset.f]: inp.value }).eq('id', inp.dataset.id);
-    const item = d.prices.find((x) => x.id === inp.dataset.id); if (item) item[inp.dataset.f] = inp.value;
+  // 修改後點其他處自動儲存
+  $('priceEditor').querySelectorAll('input[data-f], select[data-f]').forEach((inp) => inp.addEventListener('change', async () => {
+    const id = inp.closest('.price-edit-row').dataset.id;
+    const val = inp.dataset.f === 'sort' ? (Number(inp.value) || 0) : inp.value;
+    await supabase.from('price_items').update({ [inp.dataset.f]: val }).eq('id', id);
+    const item = d.prices.find((x) => x.id === id); if (item) item[inp.dataset.f] = val;
   }));
 }

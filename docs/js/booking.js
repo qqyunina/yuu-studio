@@ -37,13 +37,24 @@ async function loadData() {
 
 function renderPrices(items) {
   if (!items.length) { $('priceList').innerHTML = '<p class="hint">價目表準備中，歡迎私訊詢問 ♡</p>'; return; }
-  $('priceList').innerHTML = items.map((p) => `
-    <div class="price-row">
-      <span class="pname">${esc(p.name || '')}</span>
-      ${p.note ? `<span class="pnote">${esc(p.note)}</span>` : ''}
-      <span class="pdots"></span>
-      <span class="pval">${esc(p.price || '')}</span>
-    </div>`).join('');
+  const groups = []; const map = {};
+  items.forEach((p) => {
+    const key = p.section || '';
+    if (!(key in map)) { map[key] = []; groups.push({ section: key, rows: map[key] }); }
+    map[key].push(p);
+  });
+  $('priceList').innerHTML = groups.map((g) =>
+    (g.section ? `<h4 class="price-section-h">${esc(g.section)}</h4>` : '') + g.rows.map(priceRow).join('')
+  ).join('');
+}
+function priceRow(p) {
+  if (p.kind === 'note') return `<p class="price-note">${esc(p.name || '')}</p>`;
+  return `<div class="price-row">
+    <span class="pname">${esc(p.name || '')}</span>
+    ${p.note ? `<span class="pnote">${esc(p.note)}</span>` : ''}
+    <span class="pdots"></span>
+    <span class="pval">${p.original ? `<span class="porig">${esc(p.original)}</span>` : ''}${esc(p.price || '')}</span>
+  </div>`;
 }
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -52,15 +63,21 @@ function statusOf(date) {
   if (date < state.today) return 'closed';
   return state.days[date] || 'closed';
 }
+function monthsCount() { return window.innerWidth < 640 ? 1 : 2; } // 手機只顯示一個月
+
 function renderCalendar() {
-  const b = state.base, nx = addMonths(b, 1);
-  $('calRange').textContent = `${b.y} 年 ${b.m} 月 – ${nx.m} 月`;
-  $('calMonths').innerHTML = monthHtml(b.y, b.m) + monthHtml(nx.y, nx.m);
-  // 停在當月時不可再往前
-  $('calPrev').disabled = b.y === new Date().getFullYear() && b.m === new Date().getMonth() + 1;
+  const b = state.base;
+  const cnt = monthsCount();
+  let html = ''; const labels = [];
+  for (let i = 0; i < cnt; i++) { const mm = addMonths(b, i); html += monthHtml(mm.y, mm.m); labels.push(`${mm.m} 月`); }
+  $('calRange').textContent = cnt === 1 ? `${b.y} 年 ${b.m} 月` : `${b.y} 年 ${labels.join(' – ')}`;
+  $('calMonths').innerHTML = html;
+  const now = new Date();
+  $('calPrev').disabled = b.y === now.getFullYear() && b.m === now.getMonth() + 1;
   $('calMonths').querySelectorAll('.cal-cell.available').forEach((el) =>
     el.addEventListener('click', () => openDate(el.dataset.date)));
 }
+window.addEventListener('resize', () => { clearTimeout(window._cr); window._cr = setTimeout(renderCalendar, 150); });
 function monthHtml(y, m) {
   const firstDow = new Date(y, m - 1, 1).getDay();
   const dim = new Date(y, m, 0).getDate();

@@ -140,9 +140,12 @@ create table if not exists public.booking_requests (
 create table if not exists public.price_items (
   id uuid primary key default gen_random_uuid(),
   sort int default 0,
-  name text,
-  price text,
-  note text,
+  section text default '',       -- 區塊標題，如 BROWS / 舊客補色
+  kind text default 'item',      -- 'item' 品項 | 'note' 區塊說明文字
+  name text,                     -- 品項名稱；kind=note 時放整段說明
+  original text,                 -- 原價（劃掉顯示），選填
+  price text,                    -- 特價／價格
+  note text,                     -- 品項小備註，選填
   created_at timestamptz default now()
 );
 
@@ -176,6 +179,19 @@ create policy "authed update requests" on public.booking_requests
 drop policy if exists "authed delete requests" on public.booking_requests;
 create policy "authed delete requests" on public.booking_requests
   for delete to authenticated using (true);
+
+-- 價目表預設內容（只在價目表為空時寫入，日後可在後台自行修改）
+insert into public.price_items (sort, section, kind, name, original, price, note)
+select v.* from (values
+  (10, 'BROWS', 'item', '客製化・質感霧眉', '$8000', '$6000', ''),
+  (20, 'BROWS', 'item', '客製化・男仕霧眉', '$8800', '$6600', ''),
+  (30, 'BROWS', 'item', '改眉依程度', '', '另 +$0~$2000 不等', ''),
+  (40, 'BROWS', 'note', '以上課程皆含眉型設計、霧眉操作、術後修護包，以及加贈 3 個月內補色乙次', '', '', ''),
+  (50, '舊客補色', 'item', '6 個月內', '', '$2000', ''),
+  (60, '舊客補色', 'item', '12 個月內', '', '$4800', ''),
+  (70, '舊客補色', 'note', '定期補色可以保持眉毛最完美的狀態；課程皆含手把手修眉教學／眉毛護理知識', '', '', '')
+) as v(sort, section, kind, name, original, price, note)
+where not exists (select 1 from public.price_items);
 
 -- ============================================================
 -- 完成後：
