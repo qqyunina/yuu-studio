@@ -17,7 +17,7 @@ export function createSignaturePad(container) {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.lineWidth = 2.2;
-    ctx.strokeStyle = '#3d3430';
+    ctx.strokeStyle = '#3f3732';
     if (prev) {
       const img = new Image();
       img.onload = () => ctx.drawImage(img, 0, 0, rect.width, rect.height);

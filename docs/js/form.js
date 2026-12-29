@@ -108,10 +108,9 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   document.querySelector('.wrap').innerHTML = `
-    <div class="card done-screen">
-      <div class="mark">✓</div>
+    <div class="done-screen">
       <h2>已收到您的資料</h2>
-      <p class="section-note">感謝你的填寫 ♡<br />YÚU STUDIO</p>
+      <p>感謝你的填寫。<br />YÚU STUDIO</p>
     </div>`;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });

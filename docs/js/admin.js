@@ -96,14 +96,16 @@ function renderStats() {
   });
   due.sort((a, b) => a.diff - b.diff);
 
-  const srcParts = Object.entries(src).map(([k, v]) => `<span>${esc(k)}：${v}</span>`).join('') || '—';
-  const starParts = stars.length ? stars.map((b) => `<span>${esc(b.name)}（${b.birthday.slice(5)}）</span>`).join('') : '<span style="color:var(--muted)">本月無壽星</span>';
-  const dueParts = due.length ? due.map((r) => `<span>${esc(r.name)}（${r.diff < 0 ? '已過期' : r.diff + '天'}）</span>`).join('') : '<span style="color:var(--muted)">近期無</span>';
+  const li = (a, b = '', cls = '') => `<li><span>${esc(a)}</span><span class="${cls}">${esc(b)}</span></li>`;
+  const none = (t) => `<p class="hint" style="margin-top:6px">${t}</p>`;
+  const starParts = stars.length ? `<ul>${stars.map((b) => li(b.name, b.birthday.slice(5).replace('-', '/'))).join('')}</ul>` : none('本月無壽星');
+  const dueParts = due.length ? `<ul>${due.map((r) => li(r.name, r.diff < 0 ? '已過期' : r.diff + ' 天', r.diff < 0 ? 'late' : '')).join('')}</ul>` : none('近期無');
+  const srcParts = Object.keys(src).length ? `<ul>${Object.entries(src).map(([k, v]) => li(k, v + ' 位')).join('')}</ul>` : none('—');
   $('statsRow').innerHTML = `
-    <div class="stat-pill"><div class="n">${state.customers.length}</div><div class="l">顧客總數</div></div>
-    <div class="stat-pill"><div class="l">🎂 ${month} 月壽星</div><div class="detail">${starParts}</div></div>
-    <div class="stat-pill"><div class="l">🔔 補色提醒（30天內）</div><div class="detail">${dueParts}</div></div>
-    <div class="stat-pill"><div class="l">📊 客戶來源</div><div class="detail">${srcParts}</div></div>`;
+    <div class="stat"><div class="l">顧客總數</div><div class="n">${state.customers.length}</div></div>
+    <div class="stat"><div class="l">${month} 月壽星</div>${starParts}</div>
+    <div class="stat"><div class="l">補色提醒（30 天內）</div>${dueParts}</div>
+    <div class="stat"><div class="l">客戶來源</div>${srcParts}</div>`;
 }
 
 // ---------- 顧客列表 ----------
@@ -130,14 +132,15 @@ function renderGrid() {
   $('empty').style.display = list.length ? 'none' : '';
   $('grid').innerHTML = list.map((c) => {
     const url = c._photo ? state.signed[c._photo.path] : null;
-    const photo = url ? `<img class="cust-photo" src="${url}" alt="" loading="lazy" />`
-      : `<div class="cust-photo placeholder">${esc((c.name || '?').slice(0, 1))}</div>`;
-    const days = c._days == null ? '<span style="color:var(--muted)">尚無施作紀錄</span>' : `距上次施作 <b>${c._days}</b> 天`;
-    const flags = c._flags.length ? `<div class="flags">${c._flags.slice(0, 3).map((f) => `<span class="flag">${esc(f)}</span>`).join('')}</div>` : '';
+    const photo = url ? `<img class="cust-photo" src="${esc(url)}" alt="" loading="lazy" />`
+      : `<span class="cust-photo placeholder">${esc((c.name || '?').slice(0, 1))}</span>`;
+    const days = c._days == null ? '<span class="cust-meta">尚無施作紀錄</span>' : `距上次施作 <b>${c._days}</b> 天`;
+    const flags = c._flags.length ? `<span class="flags">${c._flags.slice(0, 3).map(esc).join('、')}</span>` : '';
     const bday = c.birthday ? c.birthday.replace(/-/g, '/') : '—';
-    return `<div class="cust-card" data-id="${c.id}">${photo}
-      <div class="cust-body"><div class="cust-name">${esc(c.name)}</div>
-      <div class="cust-meta">🎂 ${bday}</div><div class="cust-days">${days}</div>${flags}</div></div>`;
+    return `<button type="button" class="cust-card" data-id="${c.id}">${photo}
+      <span class="cust-name">${esc(c.name)}</span>
+      <span class="cust-line cust-meta">生日 ${bday}</span>
+      <span class="cust-line">${days}</span>${flags}</button>`;
   }).join('');
   $('grid').querySelectorAll('.cust-card').forEach((el) => el.addEventListener('click', () => openCustomer(el.dataset.id)));
 }
@@ -200,10 +203,10 @@ async function openCustomer(id) {
 }
 function renderWarn() {
   const flags = redFlags(current);
-  $('mWarn').innerHTML = flags.length ? `<div class="warn-box"><div class="t">⚠ 施作前注意</div>${flags.map(esc).join('、')}</div>` : '';
+  $('mWarn').innerHTML = flags.length ? `<div class="warn-box"><div class="t">施作前注意</div>${flags.map(esc).join('、')}</div>` : '';
 }
 
-const YN = (v) => (v === '是' ? '<b style="color:var(--danger)">是</b>' : esc(v || '否'));
+const YN = (v) => (v === '是' ? '<b class="danger-text">是</b>' : esc(v || '否'));
 
 function renderInfo(edit = false) {
   const c = current;
@@ -227,11 +230,11 @@ function renderInfo(edit = false) {
         <dt>填表日期</dt><dd>${esc(c.signed_date || (c.created_at || '').slice(0, 10))}</dd>
         <dt>同意簽名</dt><dd>${c.signature ? '<button class="btn btn-ghost btn-sm" id="viewSig">檢視簽名</button>' : '—'}</dd>
       </dl>
-      <div style="margin-top:16px; display:flex; gap:8px">
+      <div class="acts">
         <button class="btn btn-ghost btn-sm" id="editInfo">編輯資料</button>
         <button class="btn btn-danger btn-sm" id="delCust">刪除顧客</button>
       </div>`;
-    if (c.signature) $('viewSig').addEventListener('click', () => openDialog('同意書簽名', `<img src="${c.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`));
+    if (c.signature) $('viewSig').addEventListener('click', () => openDialog('同意書簽名', `<img class="sig-img" src="${esc(c.signature)}" alt="同意書簽名" />`));
     $('editInfo').addEventListener('click', () => renderInfo(true));
     $('delCust').addEventListener('click', deleteCustomer);
     return;
@@ -251,8 +254,8 @@ function renderInfo(edit = false) {
     <label>懷孕/哺乳</label>${opt('pregnancy', ['否', '是'], c.pregnancy)}
     <label>固定服藥</label><div class="inline">${opt('regular_medication', ['無', '是'], c.regular_medication)}<input class="grow" name="regular_medication_detail" value="${esc(c.regular_medication_detail)}" placeholder="說明" /></div>
     <label>病史（逗號分隔）</label><input name="_mh" value="${esc((c.medical_history || []).join('，'))}" />
-    <input name="medical_other" value="${esc(c.medical_other)}" placeholder="其他病史說明" style="margin-top:8px" />
-    <div style="margin-top:16px; display:flex; gap:8px">
+    <input name="medical_other" value="${esc(c.medical_other)}" placeholder="其他病史說明" />
+    <div class="acts">
       <button class="btn btn-sm" id="saveInfo">儲存</button>
       <button class="btn btn-ghost btn-sm" id="cancelInfo">取消</button>
     </div>`;
@@ -290,18 +293,18 @@ function renderRecords() {
   const cards = c.treatments.map((t) => {
     const photos = c.photos.filter((p) => p.treatment_id === t.id);
     const thumbs = photos.map((p) => `
-      <div class="photo-item">${p.is_profile ? '<span class="pbadge">封面</span>' : ''}
-        <img class="viewPhoto" data-path="${esc(p.path)}" src="${state.signed[p.path] || ''}" loading="lazy" />
-        <div class="pacts">${p.is_profile ? '' : `<button class="setProf" data-id="${p.id}">設封面</button>`}
+      <div class="photo-item">
+        <img class="viewPhoto" data-path="${esc(p.path)}" src="${esc(state.signed[p.path] || '')}" alt="施作照片" loading="lazy" />
+        <div class="pacts">${p.is_profile ? '<span>封面照片</span>' : `<button class="setProf" data-id="${p.id}">設封面</button>`}
         <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div>
       </div>`).join('');
     return `<div class="rec-card">
-      <div class="rec-head"><b>${esc(t.date)}</b>
-        <span style="display:flex; gap:6px">
+      <div class="rec-head"><h3>${esc((t.date || '').replace(/-/g, '/'))}</h3>
+        <span class="acts">
           ${t.signature ? `<button class="btn btn-ghost btn-sm sigView" data-id="${t.id}">簽名</button>` : ''}
           <button class="btn btn-danger btn-sm delRec" data-id="${t.id}">刪除</button>
         </span></div>
-      <dl class="kv" style="margin-top:10px">
+      <dl class="kv">
         <dt>補色期限</dt><dd>${esc(t.retouch_terms || '—')}${t.next_retouch_date ? `<div class="hint">下次補色：${esc(t.next_retouch_date)}</div>` : ''}</dd>
         <dt>色乳</dt><dd>${esc(t.pigment_needle || '—')}</dd>
         <dt>針</dt><dd>${esc(t.needle || '—')}</dd>
@@ -310,16 +313,16 @@ function renderRecords() {
       </dl>
       <div class="rec-photos">
         <div class="photo-grid">${thumbs}</div>
-        <label class="upload-drop rec-upload" data-tid="${t.id}">📷 上傳這次的照片（可多張）
+        <label class="btn btn-ghost btn-sm rec-upload" data-tid="${t.id}">上傳這次的照片（可多張）
           <input type="file" accept="image/*" multiple hidden /></label>
       </div></div>`;
   }).join('');
   $('tab-rec').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+    <div class="pane-head">
       <span class="hint">共 ${c.treatments.length} 筆施作記錄</span>
-      <button class="btn btn-sm" id="addRec">＋ 新增施作記錄</button>
+      <button class="btn btn-sm" id="addRec">新增施作記錄</button>
     </div>
-    ${c.treatments.length ? cards : '<div class="empty" style="padding:30px">尚無施作記錄</div>'}`;
+    ${c.treatments.length ? cards : '<div class="empty">尚無施作記錄</div>'}`;
   $('addRec').addEventListener('click', addRecordDialog);
   $('tab-rec').querySelectorAll('.delRec').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('確定刪除這筆施作記錄？（含此記錄的照片）')) return;
@@ -331,7 +334,7 @@ function renderRecords() {
   }));
   $('tab-rec').querySelectorAll('.sigView').forEach((b) => b.addEventListener('click', () => {
     const t = current.treatments.find((x) => x.id === b.dataset.id);
-    openDialog('顧客簽名', `<img src="${t.signature}" style="width:100%;border:1px solid var(--line);border-radius:10px" />`);
+    openDialog('顧客簽名', `<img class="sig-img" src="${esc(t.signature)}" alt="顧客簽名" />`);
   }));
   $('tab-rec').querySelectorAll('.viewPhoto').forEach((img) => img.addEventListener('click', () => viewPhoto(img.dataset.path)));
   $('tab-rec').querySelectorAll('.setProf').forEach((b) => b.addEventListener('click', async () => {
@@ -365,9 +368,9 @@ function addRecordDialog() {
     <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" placeholder="0" /></div></div>
     <label>備註</label><input id="r_notes" placeholder="例：Dcard Model、補型、定金 $1000…" />
     <label>顧客簽名（選填，顧客在場時可當場簽）</label>
-    <div class="sig-wrap" id="r_sigwrap"><canvas class="sig-canvas" style="height:140px"></canvas>
+    <div class="sig-wrap" id="r_sigwrap"><canvas class="sig-canvas"></canvas>
       <div class="sig-bar"><span>可留空</span><button type="button" class="btn btn-ghost btn-sm" id="r_sigclear">清除</button></div></div>
-    <button class="btn btn-block" id="r_save" style="margin-top:16px">儲存記錄</button>`);
+    <button class="btn btn-block" id="r_save">儲存記錄</button>`);
   const pad = createSignaturePad($('r_sigwrap'));
   $('r_sigclear').addEventListener('click', () => pad.clear());
   $('r_save').addEventListener('click', async () => {
@@ -409,7 +412,7 @@ function renderNote() {
   $('tab-note').innerHTML = `
     <label>顧客備註（只有你看得到，會自動儲存）</label>
     <textarea id="c_note" rows="10" placeholder="例：喜歡的眉型、膚況反應、聊天記事、注意事項…">${esc(c.admin_note || '')}</textarea>
-    <div style="display:flex; align-items:center; gap:12px; margin-top:12px">
+    <div class="pane-head" style="justify-content:flex-start; gap:14px; margin-top:14px">
       <button class="btn btn-sm" id="c_note_save">儲存備註</button>
       <span class="hint" id="c_note_status"></span>
     </div>`;
@@ -420,7 +423,7 @@ function renderNote() {
     const { error } = await supabase.from('customers').update({ admin_note: val, updated_at: new Date().toISOString() }).eq('id', current.id);
     if (error) return showToast('備註儲存失敗：' + error.message, true);
     current.admin_note = val;
-    $('c_note_status').textContent = '已儲存 ✓';
+    $('c_note_status').textContent = '已儲存';
     setTimeout(() => { const s = $('c_note_status'); if (s) s.textContent = ''; }, 2500);
   };
   $('c_note_save').addEventListener('click', save);
@@ -470,19 +473,19 @@ $('qrBtn').addEventListener('click', async () => {
   const formUrl = new URL('.', location.href).href;
   try {
     const QRCode = (await import('https://esm.sh/qrcode@1.5.4')).default;
-    const dataUrl = await QRCode.toDataURL(formUrl, { width: 480, margin: 2, color: { dark: '#3d3430', light: '#ffffff' } });
+    const dataUrl = await QRCode.toDataURL(formUrl, { width: 480, margin: 2, color: { dark: '#3f3732', light: '#ffffff' } });
     openDialog('掃碼填術前確認', `<div class="qr-box"><img src="${dataUrl}" alt="QR" />
       <p class="hint" style="margin-top:12px">讓顧客用手機掃描，即可開啟術前確認表單</p>
-      <p style="word-break:break-all; font-size:0.85rem">${esc(formUrl)}</p></div>`);
+      <p class="break hint">${esc(formUrl)}</p></div>`);
   } catch {
     openDialog('掃碼填術前確認', `<div class="qr-box"><p>術前確認表單網址：</p>
-      <p style="word-break:break-all">${esc(formUrl)}</p></div>`);
+      <p class="break">${esc(formUrl)}</p></div>`);
   }
 });
 
 $('pwBtn').addEventListener('click', () => {
   openDialog('修改後台密碼', `<label>新密碼（至少 6 碼）</label><input type="password" id="pw_new" />
-    <button class="btn btn-block" id="pw_save" style="margin-top:16px">更新密碼</button>`);
+    <button class="btn btn-block" id="pw_save">更新密碼</button>`);
   $('pw_save').addEventListener('click', async () => {
     const { error } = await supabase.auth.updateUser({ password: $('pw_new').value });
     if (error) return showToast(error.message, true);

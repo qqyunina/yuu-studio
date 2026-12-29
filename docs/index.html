@@ -6,35 +6,37 @@
   <title>YÚU STUDIO ｜ 術前確認</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@200;300;400;500&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="brand">
-    <p class="logo">Y<span class="p">ÚU</span> <span class="s">STUDIO</span></p>
-    <p class="sub">服務同意書</p>
-  </div>
-
-  <form class="wrap" id="form" autocomplete="off">
-    <div class="card">
-      <p class="section-note" style="margin-bottom:0">
-        感謝您選擇 YÚU STUDIO。為了您的施作安全與最佳效果，請詳實填寫以下資料，我們將嚴格保護您的個人隱私。
-      </p>
+  <header class="hero">
+    <p class="logo" aria-label="YÚU STUDIO">Y<span class="p">ÚU</span></p>
+    <div>
+      <h1>服務同意書</h1>
     </div>
+  </header>
+
+  <form class="wrap sheet" id="form" autocomplete="off">
+    <section class="part">
+      <header></header>
+      <div><p>感謝您選擇 YÚU STUDIO。為了您的施作安全與最佳效果，請詳實填寫以下資料，我們將嚴格保護您的個人隱私。</p></div>
+    </section>
 
     <!-- 壹、個人資料 -->
-    <div class="card">
-      <h2>個人資料</h2>
-      <label>姓名 <span class="req">*</span></label>
-      <input type="text" name="name" required />
+    <section class="part">
+      <header><h2>個人資料</h2></header>
+      <div>
+      <label for="f_name">姓名 <span class="req">*</span></label>
+      <input type="text" id="f_name" name="name" required />
 
       <div class="inline">
         <div class="grow">
-          <label>生日 <span class="req">*</span></label>
-          <input type="date" name="birthday" required />
+          <label for="f_birthday">生日 <span class="req">*</span></label>
+          <input type="date" id="f_birthday" name="birthday" required />
         </div>
         <div class="grow">
-          <label>性別</label>
+          <p class="lab">性別</p>
           <div class="chips" data-single="gender">
             <label class="chip"><input type="radio" name="gender" value="女" />女</label>
             <label class="chip"><input type="radio" name="gender" value="男" />男</label>
@@ -42,37 +44,39 @@
         </div>
       </div>
 
-      <label>LINE ID / IG</label>
-      <input type="text" name="contact" placeholder="方便聯繫的帳號" />
+      <label for="f_contact">LINE ID / IG</label>
+      <input type="text" id="f_contact" name="contact" placeholder="方便聯繫的帳號" />
 
-      <label>手機 <span class="req">*</span></label>
-      <input type="tel" name="phone" inputmode="numeric" required />
+      <label for="f_phone">手機 <span class="req">*</span></label>
+      <input type="tel" id="f_phone" name="phone" inputmode="numeric" required />
 
-      <label>如何知道本店</label>
+      <p class="lab">如何知道本店</p>
       <div class="chips" data-single="source">
         <label class="chip"><input type="radio" name="source" value="社群媒體" />社群媒體</label>
         <label class="chip"><input type="radio" name="source" value="親友介紹" />親友介紹</label>
         <label class="chip"><input type="radio" name="source" value="其他" />其他</label>
       </div>
-      <input type="text" name="sourceDetail" placeholder="平台名稱 / 補充說明（選填）" style="margin-top:8px" />
-    </div>
+      <input type="text" name="sourceDetail" placeholder="平台名稱 / 補充說明（選填）" />
+      </div>
+    </section>
 
     <!-- 眉況 / 膚況 -->
-    <div class="card">
-      <h2>眉況與膚況</h2>
-      <label>是否曾霧、飄、洗眉</label>
+    <section class="part">
+      <header><h2>眉況與膚況</h2></header>
+      <div>
+      <p class="lab">是否曾霧、飄、洗眉</p>
       <div class="chips" data-single="prevTattoo">
         <label class="chip"><input type="radio" name="prevTattoo" value="否" checked />否</label>
         <label class="chip"><input type="radio" name="prevTattoo" value="是" />是</label>
       </div>
       <div id="prevExtra" style="display:none">
-        <div class="inline" style="margin-top:8px">
+        <div class="inline">
           <div class="grow">
-            <label>約多久前</label>
-            <input type="text" name="prevTattooDuration" placeholder="例：半年前" />
+            <label for="f_prevTattooDuration">約多久前</label>
+            <input type="text" id="f_prevTattooDuration" name="prevTattooDuration" placeholder="例：半年前" />
           </div>
           <div class="grow">
-            <label>底色殘留</label>
+            <p class="lab">底色殘留</p>
             <div class="chips" data-single="prevTattooResidue">
               <label class="chip"><input type="radio" name="prevTattooResidue" value="否" checked />否</label>
               <label class="chip"><input type="radio" name="prevTattooResidue" value="是" />是</label>
@@ -81,7 +85,7 @@
         </div>
       </div>
 
-      <label>肌膚類型</label>
+      <p class="lab">肌膚類型</p>
       <div class="chips" data-single="skinType">
         <label class="chip"><input type="radio" name="skinType" value="油性" />油性</label>
         <label class="chip"><input type="radio" name="skinType" value="乾性" />乾性</label>
@@ -89,21 +93,22 @@
         <label class="chip"><input type="radio" name="skinType" value="混合性" />混合性</label>
         <label class="chip"><input type="radio" name="skinType" value="敏感性" />敏感性</label>
       </div>
-    </div>
+      </div>
+    </section>
 
     <!-- 健康狀況 -->
-    <div class="card">
-      <h2>健康狀況</h2>
-      <p class="section-note">此區與施作安全相關，請務必如實填寫。</p>
+    <section class="part">
+      <header><h2>健康狀況</h2><p>此區與施作安全相關，請務必如實填寫。</p></header>
+      <div>
 
-      <label>近期是否進行手術・雷射・果酸換膚等療程</label>
+      <p class="lab">近期是否進行手術・雷射・果酸換膚等療程</p>
       <div class="chips" data-single="recentTreatment">
         <label class="chip"><input type="radio" name="recentTreatment" value="否" checked />否</label>
         <label class="chip"><input type="radio" name="recentTreatment" value="是" />是</label>
       </div>
-      <input type="text" name="recentTreatmentDetail" placeholder="若有，請說明" style="margin-top:8px; display:none" data-show-when="recentTreatment=是" />
+      <input type="text" name="recentTreatmentDetail" placeholder="若有，請說明" style="display:none" data-show-when="recentTreatment=是" />
 
-      <label>病史（可複選）</label>
+      <p class="lab">病史（可複選）</p>
       <div class="chips" data-multi="medicalHistory" data-none="無">
         <label class="chip"><input type="checkbox" name="medicalHistory" value="無" checked />無</label>
         <label class="chip"><input type="checkbox" name="medicalHistory" value="蟹足腫" />蟹足腫</label>
@@ -112,36 +117,37 @@
         <label class="chip"><input type="checkbox" name="medicalHistory" value="凝血異常" />凝血異常</label>
         <label class="chip"><input type="checkbox" name="medicalHistory" value="其他" />其他</label>
       </div>
-      <input type="text" name="medicalOther" placeholder="其他病史說明" style="margin-top:8px; display:none" data-show-when="medicalHistory~其他" />
+      <input type="text" name="medicalOther" placeholder="其他病史說明" style="display:none" data-show-when="medicalHistory~其他" />
 
-      <label>是否曾藥物過敏</label>
+      <p class="lab">是否曾藥物過敏</p>
       <div class="chips" data-single="drugAllergy">
         <label class="chip"><input type="radio" name="drugAllergy" value="無" checked />無</label>
         <label class="chip"><input type="radio" name="drugAllergy" value="是" />是</label>
       </div>
-      <input type="text" name="drugAllergyDetail" placeholder="若有，請說明藥物" style="margin-top:8px; display:none" data-show-when="drugAllergy=是" />
+      <input type="text" name="drugAllergyDetail" placeholder="若有，請說明藥物" style="display:none" data-show-when="drugAllergy=是" />
 
-      <label>是否懷孕 / 哺乳期</label>
+      <p class="lab">是否懷孕 / 哺乳期</p>
       <div class="chips" data-single="pregnancy">
         <label class="chip"><input type="radio" name="pregnancy" value="否" checked />否</label>
         <label class="chip"><input type="radio" name="pregnancy" value="是" />是</label>
       </div>
 
-      <label>是否固定服用藥物</label>
+      <p class="lab">是否固定服用藥物</p>
       <div class="chips" data-single="regularMedication">
         <label class="chip"><input type="radio" name="regularMedication" value="無" checked />無</label>
         <label class="chip"><input type="radio" name="regularMedication" value="是" />是</label>
       </div>
-      <input type="text" name="regularMedicationDetail" placeholder="若有，請說明藥物" style="margin-top:8px; display:none" data-show-when="regularMedication=是" />
-    </div>
+      <input type="text" name="regularMedicationDetail" placeholder="若有，請說明藥物" style="display:none" data-show-when="regularMedication=是" />
+      </div>
+    </section>
 
     <!-- 貳、注意事項 -->
-    <div class="card">
-      <h2>紋繡注意事項</h2>
-      <p class="section-note">請詳細閱讀以下條款，確認無誤後於下方簽名。</p>
+    <section class="part">
+      <header><h2>紋繡注意事項</h2><p>請詳細閱讀以下條款，確認無誤後於下方簽名。</p></header>
+      <div>
       <div class="terms">
         <p>本人於施作前均已瞭解並確認下列事項，如有違反或不予實告知，本人應自行承擔所有損害及傷害，且不得向貴店要求賠償。</p>
-        <ul>
+        <ol>
           <li>本人了解並同意，此同意書具有法律效力，並在法律範圍內限制本人因霧眉療程向貴店提出的任何賠償要求。</li>
           <li>本人承諾如實告知所有可能影響霧眉療程的健康狀況，並明確告知是否曾有相關病史（任何血液傳播疾病、心臟病、貧血、血小板減少、血液相關重症、甲狀腺亢進或低下、糖尿病、蟹足腫、色料過敏反應、凝血功能不佳、傷口癒合不良……等等），亦無因施作服務項目而有不良反應之體質、症狀、或疾病，且於施作服務項目時並非於妊娠、哺乳期間。</li>
           <li>本人承諾如實告知所有醫療紀錄，若有特殊問題，應請專業醫師評估是否適合施作；若經貴店評估不得施作服務項目而本人仍堅持施作，則後果自負，並應賠償貴店因此所受之損害。</li>
@@ -149,14 +155,14 @@
           <li>本人同意貴店使用施作前後照片作為行銷用途，但貴店承諾不會揭露本人其他個人隱私資料。</li>
           <li>本人已充分瞭解紋繡服務並非永久性上色，且依每個人體質與術後照顧程度不同，留色及留色比例也不盡相同，因此無法作為操作後要求退費理由。店家也無法保證固色，若需補色／修型：眉毛須一個月～45 天後，確認傷口修復完整才能進行補色／修型。</li>
           <li>本人已充分瞭解有關紋繡前後的注意事項及保養建議，並瞭解遵照保養須知及術後的維護是本人的責任。若消費金額已含補色的顧客，紋繡後（眉毛，3 個月內）為最佳補色期，可免費補色一次；超過補色期限，補色修型將酌收單次費用。</li>
-        </ul>
+        </ol>
       </div>
 
-      <label class="chip" style="margin-top:14px; border-color:var(--accent)">
+      <label class="chip agree">
         <input type="checkbox" id="consent" /> 我已詳閱並同意上列所有條款
       </label>
 
-      <label>簽名處 <span class="req">*</span></label>
+      <p class="lab">簽名處 <span class="req">*</span></p>
       <div class="sig-wrap" id="sig">
         <canvas class="sig-canvas"></canvas>
         <div class="sig-bar">
@@ -165,11 +171,13 @@
         </div>
       </div>
 
-      <label>填寫日期</label>
-      <input type="date" name="signedDate" />
-    </div>
+      <label for="f_signedDate">填寫日期</label>
+      <input type="date" id="f_signedDate" name="signedDate" />
 
-    <button type="submit" class="btn btn-block" id="submitBtn">送出術前確認</button>
+      <button type="submit" class="btn btn-block" id="submitBtn">送出術前確認</button>
+      </div>
+    </section>
+
   </form>
 
   <div class="toast" id="toast"></div>

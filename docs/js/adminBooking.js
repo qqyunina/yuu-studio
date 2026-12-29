@@ -34,31 +34,30 @@ function updateBadge() {
   const n = d.requests.filter((r) => r.status === 'pending').length;
   const b = $('bkBadge');
   if (b) { b.textContent = n; b.style.display = n ? '' : 'none'; }
-  $('reqCount').textContent = d.requests.length ? `（待處理 ${n}／共 ${d.requests.length}）` : '';
+  $('reqCount').textContent = d.requests.length ? `待處理 ${n}／共 ${d.requests.length}` : '';
 }
 
 // ---------- 預約申請 ----------
 function renderRequests() {
-  if (!d.requests.length) { $('reqList').innerHTML = '<p class="empty" style="padding:24px">目前沒有預約申請</p>'; return; }
+  if (!d.requests.length) { $('reqList').innerHTML = '<p class="empty">目前沒有預約申請</p>'; return; }
   $('reqList').innerHTML = d.requests.map((r) => {
     const slots = (r.preferred || []).map((k) => {
       const s = findSlot(k);
       const booked = s && s.is_booked;
-      const gone = !s;
-      return `<button class="btn btn-sm req-slot-btn ${booked ? '' : 'btn-ghost'}" data-toggle="${esc(k)}" data-req="${r.id}" data-booked="${booked ? 1 : 0}" ${gone ? 'disabled' : ''}>${esc(k.replace(/-/g, '/'))}${gone ? '（時段已刪）' : booked ? '　✓已約，點此取消' : '　標記已約'}</button>`;
+      return `<div class="req-slot"><span>${esc(k.replace(/-/g, '/'))}${booked ? '<span class="req-status confirmed">已約</span>' : ''}</span>
+        ${s ? `<button class="btn btn-sm ${booked ? 'btn-ghost' : ''}" data-toggle="${esc(k)}" data-req="${r.id}" data-booked="${booked ? 1 : 0}">${booked ? '取消已約' : '標記已約'}</button>` : '<span class="hint">時段已刪</span>'}</div>`;
     }).join('');
     const cancelBtn = r.status === 'cancelled'
       ? `<button class="btn btn-ghost btn-sm" data-restore="${r.id}">恢復待處理</button>`
       : `<button class="btn btn-ghost btn-sm" data-cancel="${r.id}">取消預約</button>`;
-    return `<div class="req-card ${r.status}">
-      <div class="req-head"><span class="who">${esc(r.name)}　${esc(r.phone)}</span>
-        <span class="req-status ${r.status}">${{ pending: '待處理', confirmed: '已確認', cancelled: '已取消' }[r.status]}</span></div>
-      <div class="hint">送出：${esc((r.created_at || '').slice(0, 16).replace('T', ' '))}　｜　LINE：${esc(r.line_id || '—')}　｜　術前注意事項：${r.read_notes ? '已閱讀' : '未確認'}　｜　紋繡經驗：${esc(r.prev_tattoo || '')}</div>
-      <div style="margin-top:8px">顧客勾選的時段（點按鈕切換「已約／取消」，標記已約會同時把此申請設為已確認）：<br />${slots || '—'}</div>
-      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
-        ${cancelBtn}
-        <button class="btn btn-danger btn-sm" data-del="${r.id}">刪除</button>
-      </div></div>`;
+    return `<div class="req-card ${esc(r.status)}">
+      <div>
+        <p><span class="who">${esc(r.name)}</span><span class="req-status ${esc(r.status)}">${{ pending: '待處理', confirmed: '已確認', cancelled: '已取消' }[r.status] || ''}</span></p>
+        <p>${esc(r.phone)}　LINE ${esc(r.line_id || '—')}</p>
+        <p class="hint">紋繡經驗：${esc(r.prev_tattoo || '')}<br />術前注意事項：${r.read_notes ? '已閱讀' : '未確認'}<br />送出：${esc((r.created_at || '').slice(0, 16).replace('T', ' '))}</p>
+        <div class="acts">${cancelBtn}<button class="btn btn-danger btn-sm" data-del="${r.id}">刪除</button></div>
+      </div>
+      <div><p class="hint">顧客勾選的時段（標記已約會同時把此申請設為已確認）</p>${slots || '—'}</div></div>`;
   }).join('');
 
   $('reqList').querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () =>
@@ -83,7 +82,7 @@ async function toggleSlotBooked(key, reqId, currentlyBooked) {
   await supabase.from('booking_slots').update({ is_booked: nowBooked }).eq('id', s.id);
   if (nowBooked) {
     await supabase.from('booking_requests').update({ status: 'confirmed' }).eq('id', reqId);
-    toastFn('已標記為已約並確認，記得通知顧客 ♡');
+    toastFn('已標記為已約並確認，記得通知顧客');
   } else {
     const req = d.requests.find((r) => r.id === reqId);
     const stillBooked = (req?.preferred || []).some((k) => { if (k === key) return false; const ss = findSlot(k); return ss && ss.is_booked; });
@@ -110,8 +109,9 @@ function renderCal() {
     const st = past ? 'closed' : (d.days[date] || 'closed');
     const nSlots = (d.slots[date] || []).length;
     const cls = ['cal-cell', st, date === d.today ? 'today' : '', date === d.panelDate ? 'selected' : ''].filter(Boolean).join(' ');
-    const style = [past ? '' : 'cursor:pointer', day === 1 && firstDow > 0 ? `grid-column-start:${firstDow + 1}` : ''].filter(Boolean).join(';');
-    cells += `<div class="${cls}" ${past ? '' : `data-date="${date}"`} style="${style}">${day}${nSlots ? `<span class="picked"></span>` : ''}</div>`;
+    const style = day === 1 && firstDow > 0 ? ` style="grid-column-start:${firstDow + 1}"` : '';
+    const inner = `${day}${st === 'off' ? '<small>休</small>' : ''}${nSlots ? '<span class="picked"></span>' : ''}`;
+    cells += past ? `<div class="${cls}"${style}>${inner}</div>` : `<button type="button" class="${cls}"${style} data-date="${date}">${inner}</button>`;
   }
   $('admCal').innerHTML = `<div class="cal-grid">${cells}</div>`;
   $('admCal').querySelectorAll('.cal-cell[data-date]').forEach((el) => el.addEventListener('click', () => openDayPanel(el.dataset.date)));
@@ -123,24 +123,24 @@ function openDayPanel(date) {
   const st = d.days[date] || 'closed';
   const slots = (d.slots[date] || []).slice().sort((a, b) => (a.time < b.time ? -1 : 1));
   const slotRows = slots.map((s) => `
-    <div class="inline" style="justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line)">
+    <div class="slot-row">
       <span>${esc(s.time)} ${s.is_booked ? '<span class="req-status confirmed">已約</span>' : ''}</span>
-      <span style="display:flex; gap:6px">
+      <span class="acts">
         <button class="btn btn-ghost btn-sm" data-toggle="${s.id}" data-b="${s.is_booked ? 1 : 0}">${s.is_booked ? '取消已約' : '標記已約'}</button>
-        <button class="btn btn-danger btn-sm" data-delslot="${s.id}">刪</button>
+        <button class="btn btn-danger btn-sm" data-delslot="${s.id}">刪除</button>
       </span></div>`).join('');
   $('dayPanel').innerHTML = `
-    <div style="font-weight:600; margin-bottom:10px">${date.replace(/-/g, '/')}</div>
-    <label>本日狀態</label>
+    <h3>${date.replace(/-/g, '/')}</h3>
+    <p class="lab">本日狀態</p>
     <div class="chips" id="statusChips">
       <label class="chip ${st === 'available' ? 'on' : ''}"><input type="radio" name="dstatus" value="available" ${st === 'available' ? 'checked' : ''} />可預約</label>
       <label class="chip ${st === 'off' ? 'on' : ''}"><input type="radio" name="dstatus" value="off" ${st === 'off' ? 'checked' : ''} />休假日</label>
       <label class="chip ${st === 'closed' ? 'on' : ''}"><input type="radio" name="dstatus" value="closed" ${st === 'closed' ? 'checked' : ''} />尚未開放</label>
     </div>
-    <div id="slotMgr" style="margin-top:14px; ${st === 'available' ? '' : 'display:none'}">
-      <label>可預約時段</label>
+    <div id="slotMgr" style="${st === 'available' ? '' : 'display:none'}">
+      <p class="lab">可預約時段</p>
       <div>${slotRows || '<p class="hint">尚未新增時段</p>'}</div>
-      <div class="inline" style="margin-top:10px"><input type="time" id="newTime" class="grow" /><button class="btn btn-sm" id="addSlot">新增時段</button></div>
+      <div class="add-slot"><input type="time" id="newTime" aria-label="新增時段的時間" /><button class="btn btn-sm" id="addSlot">新增時段</button></div>
     </div>`;
 
   $('statusChips').addEventListener('change', async (e) => {
@@ -174,22 +174,22 @@ $('admCalNext').addEventListener('click', () => { d.cal = addMonths(d.cal, 1); r
 function renderPrices() {
   const row = (p) => `
     <div class="price-edit-row" data-id="${p.id}">
-      <input type="number" data-f="sort" value="${p.sort ?? 0}" title="排序（小的在前）" style="width:56px" />
-      <input data-f="section" value="${esc(p.section || '')}" placeholder="區塊" style="width:100px" />
+      <input type="number" data-f="sort" value="${p.sort ?? 0}" title="排序（小的在前）" />
+      <input data-f="section" value="${esc(p.section || '')}" placeholder="區塊" />
       <select data-f="kind">
         <option value="item" ${p.kind !== 'note' ? 'selected' : ''}>品項</option>
         <option value="note" ${p.kind === 'note' ? 'selected' : ''}>說明</option>
       </select>
-      <input class="grow" data-f="name" value="${esc(p.name || '')}" placeholder="${p.kind === 'note' ? '說明文字' : '品項名稱'}" />
-      <input data-f="original" value="${esc(p.original || '')}" placeholder="原價" style="width:84px" />
-      <input data-f="price" value="${esc(p.price || '')}" placeholder="價格" style="width:96px" />
-      <button class="btn btn-danger btn-sm" data-delprice="${p.id}">刪</button>
+      <input data-f="name" value="${esc(p.name || '')}" placeholder="${p.kind === 'note' ? '說明文字' : '品項名稱'}" />
+      <input data-f="original" value="${esc(p.original || '')}" placeholder="原價" />
+      <input data-f="price" value="${esc(p.price || '')}" placeholder="價格" />
+      <button class="btn btn-danger btn-sm" data-delprice="${p.id}">刪除</button>
     </div>`;
   $('priceEditor').innerHTML = `
     ${d.prices.map(row).join('') || '<p class="hint">尚無項目</p>'}
-    <div class="inline" style="margin-top:12px; gap:8px">
-      <button class="btn btn-sm" id="addItem">＋ 新增品項</button>
-      <button class="btn btn-ghost btn-sm" id="addNote">＋ 新增說明文字</button>
+    <div class="acts">
+      <button class="btn btn-sm" id="addItem">新增品項</button>
+      <button class="btn btn-ghost btn-sm" id="addNote">新增說明文字</button>
     </div>`;
   const lastSection = d.prices.length ? (d.prices[d.prices.length - 1].section || '') : '';
   const maxSort = d.prices.reduce((m, p) => Math.max(m, p.sort || 0), 0);

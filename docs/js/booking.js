@@ -12,6 +12,9 @@ function showToast(msg, err = false) {
   toast.className = 'toast show' + (err ? ' err' : '');
   setTimeout(() => (toast.className = 'toast'), 3000);
 }
+// 2026-01-05 → 1 月 5 日（一）
+const niceDate = (s) => { const [y, m, d] = s.split('-').map(Number); return `${m} 月 ${d} 日（${DOW[new Date(y, m - 1, d).getDay()]}）`; };
+const niceKey = (k) => { const [date, time] = k.split(' '); return `${niceDate(date)} ${time}`; };
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 function addMonths(b, n) { const t = new Date(b.y, b.m - 1 + n, 1); return { y: t.getFullYear(), m: t.getMonth() + 1 }; }
@@ -37,7 +40,7 @@ async function loadData() {
 
 function renderPrices(items) {
   if (!$('priceList')) return; // 目前預約頁未顯示價目表
-  if (!items.length) { $('priceList').innerHTML = '<p class="hint">價目表準備中，歡迎私訊詢問 ♡</p>'; return; }
+  if (!items.length) { $('priceList').innerHTML = '<p class="hint">價目表準備中，歡迎私訊詢問</p>'; return; }
   const groups = []; const map = {};
   items.forEach((p) => {
     const key = p.section || '';
@@ -92,10 +95,14 @@ function monthHtml(y, m) {
     const cls = ['cal-cell', st, date === state.today ? 'today' : '', date === state.expanded ? 'selected' : '', full ? 'full' : ''].filter(Boolean).join(' ');
     const clickable = st === 'available';
     const offset = d === 1 && firstDow > 0 ? ` style="grid-column-start:${firstDow + 1}"` : '';
-    cells += `<div class="${cls}"${offset} ${clickable ? `data-date="${date}"` : ''}>${d}${hasPick ? '<span class="picked"></span>' : ''}</div>`;
+    const tag = st === 'off' ? '<small>休</small>' : full ? '<small>已滿</small>' : '';
+    const inner = `${d}${tag}${hasPick ? '<span class="picked"></span>' : ''}`;
+    cells += clickable
+      ? `<button type="button" class="${cls}"${offset} data-date="${date}" aria-label="${m} 月 ${d} 日，${full ? '已滿' : '可預約'}">${inner}</button>`
+      : `<div class="${cls}"${offset}>${inner}</div>`;
   }
   const dow = DOW.map((x) => `<div class="dow">${x}</div>`).join('');
-  return `<div class="cal-month"><h3>${y} 年 ${m} 月</h3><div class="cal-grid">${dow}${cells}</div></div>`;
+  return `<div class="cal-month"><h3>${m} 月</h3><div class="cal-grid">${dow}${cells}</div></div>`;
 }
 
 function openDate(date) {
@@ -107,11 +114,11 @@ function openDate(date) {
         const key = `${date} ${s.time}`;
         const on = state.picked.includes(key);
         const cls = 'slot-chip' + (s.is_booked ? ' booked' : on ? ' on' : '');
-        return `<div class="${cls}" ${s.is_booked ? '' : `data-key="${key}"`}>${s.time}${s.is_booked ? '（已約）' : ''}</div>`;
+        return `<button type="button" class="${cls}" ${s.is_booked ? 'disabled' : `data-key="${key}" aria-pressed="${on}"`}>${s.time}${s.is_booked ? ' 已約' : ''}</button>`;
       }).join('')
     : '<p class="hint">此日尚無開放時段</p>';
   $('slotsArea').innerHTML = `<div class="slots-panel">
-    <div class="sp-title">${date.replace(/-/g, '/')} 可預約時段</div>
+    <div class="sp-title">${niceDate(date)} 可預約時段</div>
     <div class="slot-chips">${chips}</div></div>`;
   $('slotsArea').querySelectorAll('.slot-chip[data-key]').forEach((el) =>
     el.addEventListener('click', () => togglePick(el.dataset.key)));
@@ -128,9 +135,10 @@ function togglePick(key) {
   renderPicked();
 }
 function renderPicked() {
-  $('pickedCard').style.display = state.picked.length ? '' : 'none';
-  $('pickedList').innerHTML = state.picked.sort().map((k) =>
-    `<span class="picked-tag">${k.replace(/-/g, '/')}<button data-key="${k}" aria-label="移除">×</button></span>`).join('');
+  const rows = state.picked.sort().map((k) =>
+    `<li>${esc(niceKey(k))}<button type="button" data-key="${esc(k)}" aria-label="移除 ${esc(niceKey(k))}">移除</button></li>`);
+  while (rows.length < MAX_PICK) rows.push('<li class="none">尚未選擇</li>');
+  $('pickedList').innerHTML = rows.join('');
   $('pickedList').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => togglePick(b.dataset.key)));
 }
 
@@ -174,23 +182,24 @@ $('bookForm').addEventListener('submit', async (e) => {
   const { error } = await supabase.from('booking_requests').insert(rec);
   if (error) { showToast('送出失敗：' + error.message, true); btn.disabled = false; btn.textContent = '送出預約申請'; return; }
   document.querySelector('.wrap').innerHTML = `
-    <div class="card done-screen"><div class="mark">✓</div>
+    <div class="done-screen">
       <h2>已收到預約申請</h2>
-      <p class="section-note">我們會盡快與您確認時間並通知您。<br />完成訂金 $1000 匯款後，預約才算成功哦 ♡</p>
-      <div class="policy" style="text-align:left; margin-top:16px">
-        您勾選的時段：<br /><b>${state.picked.map((k) => esc(k.replace(/-/g, '/'))).join('<br />')}</b>
-      </div></div>`;
+      <p>我們會盡快與您確認時間並通知您。<br />完成訂金 $1000 匯款後，預約才算成功哦。</p>
+      <ul class="picked-list">${state.picked.map((k) => `<li>${esc(niceKey(k))}</li>`).join('')}</ul>
+    </div>`;
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 // ---------- 啟動 ----------
 (async function init() {
   if (!configured) {
-    $('priceList').innerHTML = '<p class="hint" style="color:var(--danger)">系統尚未設定（js/config.js）</p>';
+    showToast('系統尚未設定（js/config.js）', true);
+    renderPicked();
     state.base = { y: new Date().getFullYear(), m: new Date().getMonth() + 1 };
     renderCalendar();
     return;
   }
+  renderPicked();
   await loadData();
   renderCalendar();
 })();

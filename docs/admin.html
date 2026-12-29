@@ -6,21 +6,21 @@
   <title>YÚU STUDIO ｜ 闆娘後台</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@200;300;400;500&family=Noto+Sans+TC:wght@300;400;500&family=Noto+Serif+TC:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <!-- 登入 -->
-  <div id="loginView">
-    <div class="brand"><p class="logo">Y<span class="p">ÚU</span> <span class="s">STUDIO</span></p><p class="sub">闆娘後台</p></div>
-    <form class="card login-box" id="loginForm">
-      <h2>登入</h2>
-      <label>Email</label>
+  <div id="loginView" class="login">
+    <div class="hero"><p class="logo" aria-label="YÚU STUDIO">Y<span class="p">ÚU</span></p></div>
+    <form class="login-box" id="loginForm">
+      <h2>闆娘後台</h2>
+      <label for="email">Email</label>
       <input type="email" id="email" autocomplete="username" />
-      <label>密碼</label>
+      <label for="pw">密碼</label>
       <input type="password" id="pw" autocomplete="current-password" />
-      <button class="btn btn-block" style="margin-top:16px">登入</button>
-      <p class="hint" id="cfgWarn" style="margin-top:12px; display:none; color:var(--danger)">
+      <button class="btn btn-block">登入</button>
+      <p class="danger-text" id="cfgWarn" style="display:none; margin-top:14px">
         尚未設定 Supabase 連線，請先編輯 <code>js/config.js</code>。
       </p>
     </form>
@@ -29,15 +29,15 @@
   <!-- 主畫面 -->
   <div id="appView" style="display:none">
     <div class="topbar">
-      <span class="logo">Y<span class="p">ÚU</span> STUDIO</span>
+      <p class="logo">Y<span class="p">ÚU</span> <span class="s">STUDIO</span></p>
       <div class="navtabs" id="navtabs">
         <button data-view="customers" class="on">顧客</button>
         <button data-view="booking">預約<span class="badge" id="bkBadge" style="display:none"></span></button>
       </div>
       <div class="actions">
-        <button class="btn btn-ghost btn-sm" id="qrBtn">掃碼 QR</button>
-        <button class="btn btn-ghost btn-sm" id="pwBtn">修改密碼</button>
-        <button class="btn btn-ghost btn-sm" id="logoutBtn">登出</button>
+        <button id="qrBtn">掃碼 QR</button>
+        <button id="pwBtn">修改密碼</button>
+        <button id="logoutBtn">登出</button>
       </div>
     </div>
 
@@ -46,7 +46,7 @@
       <div class="wrap-wide">
         <div class="stats-row" id="statsRow"></div>
         <div class="toolbar">
-          <div class="search"><input type="text" id="search" placeholder="搜尋姓名或電話" /></div>
+          <div class="search"><input type="text" id="search" placeholder="搜尋姓名或電話" aria-label="搜尋姓名或電話" /></div>
           <div class="segmented" id="sortSeg">
             <button data-sort="created" class="on">最新登入</button>
             <button data-sort="birthday">生日月份</button>
@@ -61,38 +61,40 @@
     <!-- 預約管理 -->
     <div id="view-booking" style="display:none">
       <div class="wrap-wide">
-        <div class="card">
-          <h2>預約申請 <span class="hint" id="reqCount" style="font-weight:400"></span></h2>
+        <section class="block">
+          <h2>預約申請</h2>
+          <p class="hint" id="reqCount"></p>
           <p class="section-note">顧客送出的申請不會佔用時段；請與顧客確認後，點「標記已約」讓該時段不可再被選，並自行通知顧客。</p>
           <div id="reqList"></div>
-        </div>
+        </section>
 
-        <div class="card">
+        <section class="block">
           <h2>開放時段管理</h2>
           <p class="section-note">點日期設定「可預約／休假／尚未開放」，可預約日再新增時段。</p>
           <div class="editor-day">
             <div class="cal-wrap">
               <div class="cal-nav">
-                <button id="admCalPrev" aria-label="上個月">‹</button>
+                <button type="button" id="admCalPrev" aria-label="上個月">‹</button>
                 <span class="range" id="admCalRange"></span>
-                <button id="admCalNext" aria-label="下個月">›</button>
+                <button type="button" id="admCalNext" aria-label="下個月">›</button>
               </div>
               <div id="admCal"></div>
               <div class="cal-legend">
-                <span><i style="background:#fff;border:1px solid var(--accent)"></i>可預約</span>
-                <span><i style="background:repeating-linear-gradient(45deg,#efe7df,#efe7df 3px,#f6f0ea 3px,#f6f0ea 6px)"></i>休假</span>
-                <span><i style="background:#f4eee8"></i>尚未開放</span>
+                <span><i class="k-open">8</i>可預約</span>
+                <span><i>休</i>休假</span>
+                <span><i class="k-none">8</i>尚未開放</span>
+                <span>圓點＝已有時段</span>
               </div>
             </div>
             <div class="day-panel" id="dayPanel"><p class="hint">點左側日期進行設定</p></div>
           </div>
-        </div>
+        </section>
 
-        <div class="card">
+        <section class="block">
           <h2>價目表管理</h2>
           <p class="section-note">在此新增／修改的項目會即時顯示在預約網站的價目表（修改後點其他處自動儲存）。</p>
           <div id="priceEditor"></div>
-        </div>
+        </section>
       </div>
     </div>
   </div>
@@ -102,7 +104,7 @@
     <div class="modal">
       <div class="modal-head">
         <h2 id="mName"></h2>
-        <button class="close-x" id="modalClose">&times;</button>
+        <button class="close-x" id="modalClose">關閉</button>
       </div>
       <div class="modal-body">
         <div id="mWarn"></div>
@@ -120,17 +122,17 @@
 
   <!-- 通用小 modal -->
   <div class="modal-mask" id="dialogMask">
-    <div class="modal" style="max-width:480px">
-      <div class="modal-head"><h2 id="dTitle"></h2><button class="close-x" id="dClose">&times;</button></div>
+    <div class="modal narrow">
+      <div class="modal-head"><h2 id="dTitle"></h2><button class="close-x" id="dClose">關閉</button></div>
       <div class="modal-body" id="dBody"></div>
     </div>
   </div>
 
   <!-- 照片放大檢視 -->
   <div class="lightbox" id="lightbox">
-    <button class="lb-close" id="lbClose" aria-label="關閉">&times;</button>
+    <button class="lb-close" id="lbClose">關閉</button>
     <img id="lbImg" alt="照片" />
-    <button class="btn lb-save" id="lbSave">⬇ 儲存照片</button>
+    <button class="btn lb-save" id="lbSave">儲存照片</button>
   </div>
 
   <div class="toast" id="toast"></div>
