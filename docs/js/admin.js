@@ -302,6 +302,7 @@ function renderRecords() {
       <div class="rec-head"><h3>${esc((t.date || '').replace(/-/g, '/'))}</h3>
         <span class="acts">
           ${t.signature ? `<button class="btn btn-ghost btn-sm sigView" data-id="${t.id}">簽名</button>` : ''}
+          <button class="btn btn-ghost btn-sm editRec" data-id="${t.id}">編輯</button>
           <button class="btn btn-danger btn-sm delRec" data-id="${t.id}">刪除</button>
         </span></div>
       <dl class="kv">
@@ -323,7 +324,8 @@ function renderRecords() {
       <button class="btn btn-sm" id="addRec">新增施作記錄</button>
     </div>
     ${c.treatments.length ? cards : '<div class="empty">尚無施作記錄</div>'}`;
-  $('addRec').addEventListener('click', addRecordDialog);
+  $('addRec').addEventListener('click', () => recordDialog());
+  $('tab-rec').querySelectorAll('.editRec').forEach((b) => b.addEventListener('click', () => recordDialog(current.treatments.find((x) => x.id === b.dataset.id))));
   $('tab-rec').querySelectorAll('.delRec').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('確定刪除這筆施作記錄？（含此記錄的照片）')) return;
     const ps = current.photos.filter((p) => p.treatment_id === b.dataset.id);
@@ -357,32 +359,36 @@ function renderRecords() {
   });
 }
 
-function addRecordDialog() {
+// 不帶 t＝新增；帶 t＝編輯那一筆
+function recordDialog(t) {
+  const v = t || {};
   const today = new Date().toISOString().slice(0, 10);
-  openDialog('新增施作記錄', `
-    <label>施作日期</label><input type="date" id="r_date" value="${today}" />
-    <label>補色期限（方案）</label><input id="r_terms" placeholder="例：半年 $2000／一年 $3500" />
-    <label>下次建議補色日（選填，用於提醒）</label><input type="date" id="r_next" />
-    <div class="inline"><div class="grow"><label>色乳</label><input id="r_pig" placeholder="例：黑咖" /></div>
-    <div class="grow"><label>針</label><input id="r_needle" placeholder="例：3收" /></div></div>
-    <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" placeholder="0" /></div></div>
-    <label>備註</label><input id="r_notes" placeholder="例：Dcard Model、補型、定金 $1000…" />
-    <label>顧客簽名（選填，顧客在場時可當場簽）</label>
+  openDialog(t ? '編輯施作記錄' : '新增施作記錄', `
+    <label>施作日期</label><input type="date" id="r_date" value="${esc(t ? v.date : today)}" />
+    <label>補色期限（方案）</label><input id="r_terms" value="${esc(v.retouch_terms)}" placeholder="例：半年 $2000／一年 $3500" />
+    <label>下次建議補色日（選填，用於提醒）</label><input type="date" id="r_next" value="${esc(v.next_retouch_date)}" />
+    <div class="inline"><div class="grow"><label>色乳</label><input id="r_pig" value="${esc(v.pigment_needle)}" placeholder="例：黑咖" /></div>
+    <div class="grow"><label>針</label><input id="r_needle" value="${esc(v.needle)}" placeholder="例：3收" /></div></div>
+    <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" value="${esc(v.amount)}" placeholder="0" /></div></div>
+    <label>備註</label><input id="r_notes" value="${esc(v.notes)}" placeholder="例：Dcard Model、補型、定金 $1000…" />
+    <label>${v.signature ? '顧客簽名（已有簽名，重簽才會取代）' : '顧客簽名（選填，顧客在場時可當場簽）'}</label>
     <div class="sig-wrap" id="r_sigwrap"><canvas class="sig-canvas"></canvas>
       <div class="sig-bar"><span>可留空</span><button type="button" class="btn btn-ghost btn-sm" id="r_sigclear">清除</button></div></div>
-    <button class="btn btn-block" id="r_save">儲存記錄</button>`);
+    <button class="btn btn-block" id="r_save">${t ? '儲存修改' : '儲存記錄'}</button>`);
   const pad = createSignaturePad($('r_sigwrap'));
   $('r_sigclear').addEventListener('click', () => pad.clear());
   $('r_save').addEventListener('click', async () => {
     const rec = {
-      customer_id: current.id, date: $('r_date').value || today, retouch_terms: $('r_terms').value,
+      date: $('r_date').value || (t ? t.date : today), retouch_terms: $('r_terms').value,
       next_retouch_date: $('r_next').value || null, pigment_needle: $('r_pig').value, needle: $('r_needle').value,
       amount: $('r_amt').value === '' ? null : Number($('r_amt').value), notes: $('r_notes').value,
-      signature: pad.toDataURL(),
+      signature: pad.toDataURL() || v.signature || null,
     };
-    const { error } = await supabase.from('treatments').insert(rec);
+    const { error } = t
+      ? await supabase.from('treatments').update(rec).eq('id', t.id)
+      : await supabase.from('treatments').insert({ customer_id: current.id, ...rec });
     if (error) return showToast('儲存失敗：' + error.message, true);
-    closeDialog(); await loadCurrent(current.id); renderRecords(); await refresh(); showToast('已新增施作記錄');
+    closeDialog(); await loadCurrent(current.id); renderRecords(); await refresh(); showToast(t ? '已儲存修改' : '已新增施作記錄');
   });
 }
 

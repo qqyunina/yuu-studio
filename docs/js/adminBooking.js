@@ -8,7 +8,7 @@ const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const addMonths = (b, n) => { const t = new Date(b.y, b.m - 1 + n, 1); return { y: t.getFullYear(), m: t.getMonth() + 1 }; };
 
 let toastFn = () => {};
-const d = { requests: [], days: {}, slots: {}, prices: [], cal: null, today: '', panelDate: null, tpl: null, redo: false };
+const d = { requests: [], days: {}, slots: {}, prices: [], cal: null, today: '', panelDate: null, tpl: null, pick: [], redo: false };
 
 export function setToast(fn) { toastFn = fn; }
 
@@ -137,21 +137,25 @@ function renderCal() {
 // ---------- 整月一次開放 ----------
 const HOURS = Array.from({ length: 11 }, (_, i) => `${10 + i}:00`);
 
-// 習慣的時段與公休日：先用這台裝置記住的，沒有就從以前開過的時段推算
+// 每個星期幾平常開放的時間：week[0]＝週日…week[6]＝週六，空的就是公休
+// 先用這台裝置記住的，沒有就從以前開過的時段推算
+const WEEK = [1, 2, 3, 4, 5, 6, 0]; // 畫面從週一排到週日
 function loadTpl() {
-  try {
-    const t = JSON.parse(localStorage.getItem('yuu_tpl'));
-    if (t && Array.isArray(t.times) && Array.isArray(t.off)) return t;
-  } catch { /* 內容壞掉就重新推算 */ }
-  const dates = Object.keys(d.slots); const count = {};
-  dates.forEach((x) => new Set(d.slots[x].map((s) => s.time)).forEach((t) => (count[t] = (count[t] || 0) + 1)));
-  const times = Object.keys(count).filter((t) => count[t] * 3 >= dates.length).sort();
-  const dow = Array.from({ length: 7 }, () => ({ off: 0, all: 0 }));
-  Object.entries(d.days).forEach(([x, st]) => { const w = dow[dowOf(x)]; w.all++; if (st === 'off') w.off++; });
-  const off = dow.flatMap((w, i) => (w.off >= 2 && w.off * 2 > w.all ? [i] : []));
-  return { times: times.length ? times : ['11:00', '14:00', '17:00'], off };
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const saved = read('yuu_week');
+  if (Array.isArray(saved) && saved.length === 7 && saved.every(Array.isArray)) return { week: saved };
+  const old = read('yuu_tpl'); // 舊版：固定公休＋每天同樣時段
+  if (old && Array.isArray(old.times) && Array.isArray(old.off)) {
+    return { week: DOW.map((_, i) => (old.off.includes(i) ? [] : [...old.times].sort())) };
+  }
+  return { week: DOW.map((_, i) => {
+    const dates = Object.keys(d.slots).filter((x) => dowOf(x) === i); const count = {};
+    dates.forEach((x) => new Set(d.slots[x].map((v) => v.time)).forEach((t) => (count[t] = (count[t] || 0) + 1)));
+    return Object.keys(count).filter((t) => count[t] * 2 >= dates.length).sort();
+  }) };
 }
-function saveTpl() { localStorage.setItem('yuu_tpl', JSON.stringify(d.tpl)); }
+function saveTpl() { localStorage.setItem('yuu_week', JSON.stringify(d.tpl.week)); }
+const usualTimes = () => [...new Set(d.tpl.week.flat())].sort();
 function dowOf(date) { const [y, m, x] = date.split('-').map(Number); return new Date(y, m - 1, x).getDay(); }
 
 // 算出這個月要改什麼（還沒寫入）
@@ -163,8 +167,8 @@ function planMonth(cal, redo) {
     const date = ymd(cal.y, cal.m, i);
     if (date <= d.today || (d.days[date] && !redo)) continue;
     const now = d.slots[date] || [];
-    const isOff = d.tpl.off.includes(dowOf(date));
-    const want = isOff ? [] : d.tpl.times;
+    const want = d.tpl.week[dowOf(date)];
+    const isOff = !want.length;
     // 已約、或有顧客申請中的時段一律保留
     const keep = now.filter((s) => s.is_booked || asked.has(`${date} ${s.time}`));
     now.forEach((s) => { if (!want.includes(s.time) && !keep.includes(s)) plan.del.push(s.id); });
@@ -177,32 +181,47 @@ function planMonth(cal, redo) {
 }
 
 function renderMonthPanel() {
-  const { m } = d.cal; const t = d.tpl;
+  const { m } = d.cal; const { week } = d.tpl; const { pick } = d;
   const plan = planMonth(d.cal, d.redo);
+  const ready = week.some((t) => t.length);
   const hasSet = Object.keys(d.days).some((x) => x > d.today && x.startsWith(`${d.cal.y}-${pad(m)}-`));
-  const tog = (attr, val, label, on) => `<button type="button" class="slot-chip ${on ? 'on' : ''}" data-${attr}="${esc(val)}" aria-pressed="${on}">${esc(label)}</button>`;
-  const times = [...new Set([...HOURS, ...t.times])].sort();
+  const names = WEEK.filter((i) => pick.includes(i)).map((i) => DOW[i]).join('、');
+  const chip = (x) => {
+    const n = pick.filter((i) => week[i].includes(x)).length;
+    const all = n === pick.length;
+    return `<button type="button" class="slot-chip ${all ? 'on' : n ? 'some' : ''}" data-t="${esc(x)}" aria-pressed="${all ? 'true' : n ? 'mixed' : 'false'}">${esc(x)}</button>`;
+  };
   $('dayPanel').innerHTML = `
     <h3>一次開放 ${m} 月</h3>
-    <p class="lab">每週固定公休</p>
-    <div class="slot-chips week">${DOW.map((x, i) => tog('w', i, x, t.off.includes(i))).join('')}</div>
-    <p class="lab">每天開放的時段</p>
-    <div class="slot-chips times">${times.map((x) => tog('t', x, x, t.times.includes(x))).join('')}</div>
+    <p class="lab">1. 選星期幾（可多選）</p>
+    <div class="slot-chips week">${WEEK.map((i) => `<button type="button" class="slot-chip ${pick.includes(i) ? 'on' : ''}" data-w="${i}" aria-pressed="${pick.includes(i)}" aria-label="週${DOW[i]}">${DOW[i]}</button>`).join('')}</div>
+    <p class="lab">2. ${pick.length ? `選週${names}開放的時間` : '選開放的時間'}</p>
+    ${pick.length ? `
+    <div class="slot-chips times">${[...new Set([...HOURS, ...usualTimes()])].sort().map(chip).join('')}</div>
+    ${pick.some((i) => week[i].some((x) => pick.some((j) => !week[j].includes(x)))) ? '<p class="hint">虛線的時間只有其中幾天有開，點一下會全部開放。</p>' : ''}
     <div class="add-slot"><input type="time" id="tplTime" aria-label="其他時間" /><button type="button" class="btn btn-ghost btn-sm" id="tplAdd">加入其他時間</button></div>
+    ${pick.some((i) => week[i].length) ? `<button type="button" class="btn btn-ghost btn-sm" id="tplOff">週${names}改成公休</button>` : ''}` : '<p class="hint">先點上面的星期幾。</p>'}
+    <p class="lab">每週的安排</p>
+    <div class="week-list">${WEEK.map((i) => `<button type="button" class="week-row ${pick.includes(i) ? 'on' : ''}" data-only="${i}"><span>週${DOW[i]}</span><span>${week[i].length ? week[i].map(esc).join('　') : '公休'}</span></button>`).join('')}</div>
     ${hasSet ? `<label class="chip redo ${d.redo ? 'on' : ''}"><input type="checkbox" id="redo" ${d.redo ? 'checked' : ''} />已設定過的日子也重新套用</label>
     <p class="hint">${d.redo ? '個別調整過的日子會被蓋掉；已約、或有顧客申請的時段會保留。' : '已設定過的日子不會更動。'}</p>` : ''}
-    <button type="button" class="btn btn-block" id="applyMonth" ${plan.days.length && t.times.length ? '' : 'disabled'}>${!t.times.length ? '請先選時段' : plan.days.length ? `開放 ${m} 月` : `${m} 月都設定好了`}</button>
-    <p class="hint">${plan.days.length && t.times.length ? `會設定 ${plan.open} 天可預約、${plan.off} 天公休。` : ''}臨時休假或某天時間不同，點日曆上的日期單獨改。</p>`;
+    <button type="button" class="btn btn-block" id="applyMonth" ${plan.days.length && ready ? '' : 'disabled'}>${!ready ? '請先選星期和時間' : plan.days.length ? `開放 ${m} 月` : `${m} 月都設定好了`}</button>
+    <p class="hint">${plan.days.length && ready ? `會設定 ${plan.open} 天可預約、${plan.off} 天公休。` : ''}臨時休假或某天時間不同，點日曆上的日期單獨改。</p>`;
 
   const P = $('dayPanel');
-  P.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { flip(t.off, Number(b.dataset.w)); saveTpl(); renderMonthPanel(); }));
-  P.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { flip(t.times, b.dataset.t); saveTpl(); renderMonthPanel(); }));
-  $('tplAdd').addEventListener('click', () => {
+  const setTime = (x, on) => {
+    pick.forEach((i) => { if (week[i].includes(x) !== on) flip(week[i], x); });
+    saveTpl(); renderMonthPanel();
+  };
+  P.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { flip(pick, Number(b.dataset.w)); renderMonthPanel(); }));
+  P.querySelectorAll('[data-only]').forEach((b) => b.addEventListener('click', () => { d.pick = [Number(b.dataset.only)]; renderMonthPanel(); }));
+  P.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => setTime(b.dataset.t, !pick.every((i) => week[i].includes(b.dataset.t)))));
+  $('tplAdd')?.addEventListener('click', () => {
     const v = $('tplTime').value;
     if (!v) return toastFn('請選擇時間', true);
-    if (!t.times.includes(v)) flip(t.times, v);
-    saveTpl(); renderMonthPanel();
+    setTime(v, true);
   });
+  $('tplOff')?.addEventListener('click', () => { pick.forEach((i) => (week[i] = [])); saveTpl(); renderMonthPanel(); });
   $('redo')?.addEventListener('change', (e) => { d.redo = e.target.checked; renderMonthPanel(); });
   $('applyMonth').addEventListener('click', applyMonth);
 }
@@ -242,7 +261,8 @@ function openDayPanel(date) {
         <button class="btn btn-ghost btn-sm" data-toggle="${s.id}" data-b="${s.is_booked ? 1 : 0}">${s.is_booked ? '取消已約' : '標記已約'}</button>
         <button class="btn btn-danger btn-sm" data-delslot="${s.id}">刪除</button>
       </span></div>`).join('');
-  const more = d.tpl.times.filter((t) => !slots.some((s) => s.time === t));
+  const usual = d.tpl.week[dowOf(date)];
+  const more = (usual.length ? usual : usualTimes()).filter((t) => !slots.some((s) => s.time === t));
   $('dayPanel').innerHTML = `
     <button type="button" class="back" id="backMonth">‹ 回到整月設定</button>
     <h3>${date.replace(/-/g, '/')}（${DOW[dowOf(date)]}）</h3>
@@ -263,9 +283,9 @@ function openDayPanel(date) {
     const v = e.target.value;
     if (v === 'closed') await supabase.from('booking_days').delete().eq('date', date);
     else await supabase.from('booking_days').upsert({ date, status: v, updated_at: new Date().toISOString() });
-    // 改成可預約、又還沒有時段時，直接帶入平常的時段
-    if (v === 'available' && !slots.length && d.tpl.times.length) {
-      await supabase.from('booking_slots').insert(d.tpl.times.map((time) => ({ date, time, is_booked: false })));
+    // 改成可預約、又還沒有時段時，直接帶入這個星期幾平常的時段
+    if (v === 'available' && !slots.length && usual.length) {
+      await supabase.from('booking_slots').insert(usual.map((time) => ({ date, time, is_booked: false })));
     }
     await refreshBooking(); openDayPanel(date);
   });
