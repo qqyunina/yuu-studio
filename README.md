@@ -17,6 +17,7 @@
 1. 到 <https://supabase.com> 註冊並「New project」，地區選「Northeast Asia (Tokyo)」較快。
 2. 專案建好後 → 左側 **SQL Editor** → New query → 把本專案的 [`supabase-schema.sql`](supabase-schema.sql) 全部貼上 → **Run**。
 3. 左側 **Authentication → Users → Add user**：輸入你的 email 和密碼（這就是後台登入帳號）。
+   建好帳號後，再用同樣方式執行 [`supabase-security.sql`](supabase-security.sql)（只讓你的帳號看得到客人資料）。
 4. **Authentication → Providers → Email**：把「Allow new users to sign up」**關掉**（只留你自己的帳號）。
 5. 左側 **Project Settings → API**，複製兩個值：
    - **Project URL**
