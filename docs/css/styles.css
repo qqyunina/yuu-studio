@@ -228,7 +228,6 @@ button.cal-cell:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .cust-name { display: block; font: 500 1.0625rem/1.6 var(--head); letter-spacing: .06em; }
 .cust-line { display: block; }
 .cust-meta { color: var(--muted); }
-.flags { display: block; margin-top: 4px; color: var(--danger); font-weight: 500; }
 .empty { color: var(--muted); padding: 40px 0; }
 
 .block { padding-bottom: 64px; }

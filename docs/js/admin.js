@@ -147,7 +147,7 @@ function renderGrid() {
   const q = state.q.trim().toLowerCase();
   let list = state.customers.map((c) => ({
     ...c, _last: lastDateOf(c.id), _days: daysSince(lastDateOf(c.id)),
-    _bmonth: birthMonth(c.birthday), _flags: redFlags(c), _photo: profileOf(c.id),
+    _bmonth: birthMonth(c.birthday), _photo: profileOf(c.id),
   }));
   if (q) list = list.filter((c) => (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q));
 
@@ -169,12 +169,11 @@ function renderGrid() {
     const photo = url ? `<img class="cust-photo" src="${esc(url)}" alt="" loading="lazy" />`
       : `<span class="cust-photo placeholder">${esc((c.name || '?').slice(0, 1))}</span>`;
     const days = c._days == null ? '<span class="cust-meta">尚無施作紀錄</span>' : `距上次施作 <b>${c._days}</b> 天`;
-    const flags = c._flags.length ? `<span class="flags">${c._flags.slice(0, 3).map(esc).join('、')}</span>` : '';
     const bday = c.birthday ? c.birthday.replace(/-/g, '/') : '—';
     return `<button type="button" class="cust-card" data-id="${c.id}">${photo}
       <span class="cust-name">${esc(c.name)}</span>
       <span class="cust-line cust-meta">生日 ${bday}</span>
-      <span class="cust-line">${days}</span>${flags}</button>`;
+      <span class="cust-line">${days}</span></button>`;
   }).join('');
   $('grid').querySelectorAll('.cust-card').forEach((el) => el.addEventListener('click', () => openCustomer(el.dataset.id)));
 }
