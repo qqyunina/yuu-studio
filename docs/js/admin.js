@@ -364,7 +364,7 @@ function addRecordDialog() {
     <label>補色期限（方案）</label><input id="r_terms" placeholder="例：半年 $2000／一年 $3500" />
     <label>下次建議補色日（選填，用於提醒）</label><input type="date" id="r_next" />
     <div class="inline"><div class="grow"><label>色乳</label><input id="r_pig" placeholder="例：黑咖" /></div>
-    <div class="grow"><label>針</label><input id="r_needle" placeholder="例：34收" /></div></div>
+    <div class="grow"><label>針</label><input id="r_needle" placeholder="例：3收" /></div></div>
     <div class="inline"><div class="grow"><label>金額</label><input type="number" id="r_amt" placeholder="0" /></div></div>
     <label>備註</label><input id="r_notes" placeholder="例：Dcard Model、補型、定金 $1000…" />
     <label>顧客簽名（選填，顧客在場時可當場簽）</label>
