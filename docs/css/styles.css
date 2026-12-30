@@ -318,6 +318,7 @@ button.cal-cell:hover { box-shadow: inset 0 0 0 1.5px var(--ink); }
   .login-box { align-self: start; }
   .topbar { flex-wrap: wrap; padding-top: 12px; }
   .topbar .actions { margin-left: auto; gap: 16px; }
+  .topbar .wide { display: none; }
   .topbar .navtabs { order: 3; width: 100%; }
   .navtabs button { min-height: 46px; }
   .modal-body { padding: 20px 20px 28px; }

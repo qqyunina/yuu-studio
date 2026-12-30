@@ -1,6 +1,8 @@
 import { createSignaturePad } from './signature.js';
 import { supabase, configured } from './supabaseClient.js';
 import { refreshBooking, setToast } from './adminBooking.js';
+import { shrink, thumbPath } from './photoTools.js';
+import { makeBackup } from './backup.js';
 
 const $ = (id) => document.getElementById(id);
 const toast = $('toast');
@@ -56,6 +58,13 @@ $('loginForm').addEventListener('submit', async (e) => {
 
 $('logoutBtn').addEventListener('click', async () => { await supabase.auth.signOut(); showLogin(); });
 
+// 登入失效：收起開著的視窗、回到登入畫面並說明
+window.addEventListener('yuu:expired', () => {
+  if ($('appView').style.display === 'none') return;
+  closeModal(); closeDialog(); showLogin();
+  showToast('登入已失效，請重新登入。剛才的修改可能沒有存到', true);
+});
+
 // ---------- 讀取資料 ----------
 async function fetchAll() {
   const [c, t, p] = await Promise.all([
@@ -71,11 +80,36 @@ async function fetchAll() {
 }
 
 async function cacheProfileUrls() {
-  const paths = state.customers.map((c) => profileOf(c.id)).filter(Boolean).map((p) => p.path)
-    .filter((path) => !(path in state.signed));
-  if (!paths.length) return;
-  const { data } = await supabase.storage.from('photos').createSignedUrls(paths, 3600);
-  (data || []).forEach((d) => { if (d.path) state.signed[d.path] = d.signedUrl; });
+  await signThumbs(state.customers.map((c) => profileOf(c.id)).filter(Boolean).map((p) => p.path));
+}
+
+// ---------- 照片網址（私人空間，網址一小時後失效） ----------
+const bucket = () => supabase.storage.from('photos');
+const FRESH = 50 * 60 * 1000;
+const freshUrl = (key) => { const x = state.signed[key]; return x && Date.now() - x.at < FRESH ? x.url : ''; };
+const thumbUrl = (path) => freshUrl(thumbPath(path));
+async function sign(paths) {
+  if (!paths.length) return [];
+  const { data } = await bucket().createSignedUrls(paths, 3600);
+  return paths.map((_, i) => data?.[i]?.signedUrl || '');
+}
+// 顯示用小圖；早期上傳、沒有小圖的照片才用原圖
+async function signThumbs(paths) {
+  const need = [...new Set(paths)].filter((p) => !thumbUrl(p));
+  const urls = await sign(need.map(thumbPath));
+  const old = need.filter((_, i) => !urls[i]);
+  const oldUrls = await sign(old);
+  need.forEach((p, i) => {
+    const url = urls[i] || oldUrls[old.indexOf(p)];
+    if (url) state.signed[thumbPath(p)] = { url, at: Date.now() };
+  });
+}
+// 連同小圖一起刪；沒刪成功就回報，不要繼續刪資料
+async function removeFiles(paths) {
+  if (!paths.length) return true;
+  const { error } = await bucket().remove(paths.flatMap((p) => [p, thumbPath(p)]));
+  if (error) showToast('照片刪除失敗，請再試一次：' + error.message, true);
+  return !error;
 }
 
 // ---------- 統計列 ----------
@@ -131,7 +165,7 @@ function renderGrid() {
 
   $('empty').style.display = list.length ? 'none' : '';
   $('grid').innerHTML = list.map((c) => {
-    const url = c._photo ? state.signed[c._photo.path] : null;
+    const url = c._photo ? thumbUrl(c._photo.path) : null;
     const photo = url ? `<img class="cust-photo" src="${esc(url)}" alt="" loading="lazy" />`
       : `<span class="cust-photo placeholder">${esc((c.name || '?').slice(0, 1))}</span>`;
     const days = c._days == null ? '<span class="cust-meta">尚無施作紀錄</span>' : `距上次施作 <b>${c._days}</b> 天`;
@@ -181,20 +215,25 @@ async function loadCurrent(id) {
     supabase.from('treatments').select('*').eq('customer_id', id).order('date', { ascending: false }),
     supabase.from('photos').select('*').eq('customer_id', id).order('created_at', { ascending: false }),
   ]);
+  const failed = c.error || t.error || p.error;
+  if (failed || !c.data) {
+    if (failed?.code === 'EXPIRED') return false; // 已經回到登入畫面
+    const gone = !c.data && (!c.error || c.error.code === 'PGRST116');
+    showToast(gone ? '找不到這位客人，可能已經刪除' : '讀取失敗，請檢查網路後再試一次', true);
+    if (gone) refresh().catch(() => {});
+    return false;
+  }
   const cust = c.data;
   cust.treatments = t.data || [];
   cust.photos = p.data || [];
   // 照片簽名網址
-  const paths = cust.photos.map((x) => x.path);
-  if (paths.length) {
-    const { data } = await supabase.storage.from('photos').createSignedUrls(paths, 3600);
-    (data || []).forEach((d) => { if (d.path) state.signed[d.path] = d.signedUrl; });
-  }
+  await signThumbs(cust.photos.map((x) => x.path));
   current = cust;
+  return true;
 }
 
 async function openCustomer(id) {
-  await loadCurrent(id);
+  if (!await loadCurrent(id)) return;
   $('mName').textContent = current.name;
   renderWarn();
   $('mTabs').querySelector('button').click();
@@ -281,7 +320,7 @@ async function deleteCustomer() {
   const c = current;
   if (!confirm(`確定要刪除「${c.name}」的所有資料嗎？此動作無法復原。`)) return;
   const paths = (c.photos || []).map((p) => p.path);
-  if (paths.length) await supabase.storage.from('photos').remove(paths);
+  if (!await removeFiles(paths)) return;
   const { error } = await supabase.from('customers').delete().eq('id', c.id);
   if (error) return showToast('刪除失敗：' + error.message, true);
   closeModal(); await refresh(); showToast('已刪除');
@@ -294,7 +333,7 @@ function renderRecords() {
     const photos = c.photos.filter((p) => p.treatment_id === t.id);
     const thumbs = photos.map((p) => `
       <div class="photo-item">
-        <img class="viewPhoto" data-path="${esc(p.path)}" src="${esc(state.signed[p.path] || '')}" alt="施作照片" loading="lazy" />
+        <img class="viewPhoto" data-path="${esc(p.path)}" src="${esc(thumbUrl(p.path))}" alt="施作照片" loading="lazy" />
         <div class="pacts">${p.is_profile ? '<span>封面照片</span>' : `<button class="setProf" data-id="${p.id}">設封面</button>`}
         <button class="delPhoto" data-id="${p.id}" data-path="${esc(p.path)}">刪除</button></div>
       </div>`).join('');
@@ -329,7 +368,7 @@ function renderRecords() {
   $('tab-rec').querySelectorAll('.delRec').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('確定刪除這筆施作記錄？（含此記錄的照片）')) return;
     const ps = current.photos.filter((p) => p.treatment_id === b.dataset.id);
-    if (ps.length) await supabase.storage.from('photos').remove(ps.map((p) => p.path));
+    if (!await removeFiles(ps.map((p) => p.path))) return;
     const { error } = await supabase.from('treatments').delete().eq('id', b.dataset.id);
     if (error) return showToast(error.message, true);
     await loadCurrent(current.id); renderRecords(); await refresh(); showToast('已刪除');
@@ -346,8 +385,9 @@ function renderRecords() {
   }));
   $('tab-rec').querySelectorAll('.delPhoto').forEach((b) => b.addEventListener('click', async () => {
     if (!confirm('刪除這張照片？')) return;
-    await supabase.storage.from('photos').remove([b.dataset.path]);
-    await supabase.from('photos').delete().eq('id', b.dataset.id);
+    if (!await removeFiles([b.dataset.path])) return;
+    const { error } = await supabase.from('photos').delete().eq('id', b.dataset.id);
+    if (error) return showToast('刪除失敗，請再試一次：' + error.message, true);
     const remain = current.photos.filter((x) => x.id !== b.dataset.id);
     if (remain.length && !remain.some((x) => x.is_profile)) {
       await supabase.from('photos').update({ is_profile: true }).eq('id', remain[0].id);
@@ -393,23 +433,39 @@ function recordDialog(t) {
 }
 
 // ---------- 照片上傳（歸屬到某一筆施作記錄） ----------
-async function uploadPhotos(files, treatmentId) {
-  if (!files || !files.length) return;
-  showToast('上傳中…');
-  try {
-    let n = 0;
-    for (const f of files) {
-      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase();
-      const path = `${current.id}/${crypto.randomUUID()}.${ext}`;
-      const up = await supabase.storage.from('photos').upload(path, f, { contentType: f.type, upsert: false });
-      if (up.error) throw up.error;
-      const isFirst = current.photos.length === 0 && n === 0;
-      const ins = await supabase.from('photos').insert({ customer_id: current.id, treatment_id: treatmentId || null, path, type: 'other', is_profile: isFirst });
+let uploading = false;
+window.addEventListener('beforeunload', (e) => { if (uploading) e.preventDefault(); });
+async function uploadPhotos(fileList, treatmentId) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  if (uploading) return showToast('上一批照片還在上傳，請稍等', true);
+  uploading = true;
+  const cid = current.id; let first = current.photos.length === 0;
+  let ok = 0; const bad = [];
+  for (const f of files) {
+    showToast(`上傳中 ${ok + bad.length + 1}/${files.length}，請先不要關閉`);
+    const path = `${cid}/${crypto.randomUUID()}.jpg`;
+    try {
+      const { full, thumb } = await shrink(f);
+      const opt = { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' };
+      for (const [p, blob] of [[path, full], [thumbPath(path), thumb]]) {
+        const up = await bucket().upload(p, blob, opt);
+        if (up.error) throw up.error;
+      }
+      const ins = await supabase.from('photos').insert({ customer_id: cid, treatment_id: treatmentId || null, path, type: 'other', is_profile: first });
       if (ins.error) throw ins.error;
-      n++;
+      ok++; first = false;
+    } catch (err) {
+      bad.push(`${f.name}（${err.message}）`);
+      await bucket().remove([path, thumbPath(path)]).catch(() => {}); // 不留下沒有記錄的檔案
     }
-    await loadCurrent(current.id); renderRecords(); await refresh(); showToast(`已上傳 ${n} 張`);
-  } catch (err) { showToast('上傳失敗：' + err.message, true); }
+  }
+  uploading = false;
+  if ($('appView').style.display === 'none') return; // 登入已失效，畫面上已有提示
+  if (current?.id === cid && await loadCurrent(cid)) renderRecords();
+  await refresh().catch(() => {});
+  if (!bad.length) return showToast(`已上傳 ${ok} 張`);
+  openDialog('有照片沒有上傳成功', `<p>成功 ${ok} 張，失敗 ${bad.length} 張。請重新選擇下面這些照片再上傳一次：</p>${bad.map((x) => `<p class="break">${esc(x)}</p>`).join('')}`);
 }
 
 // ---------- 顧客備註 ----------
@@ -438,11 +494,10 @@ function renderNote() {
 
 // ---------- 照片放大檢視 + 下載 ----------
 async function viewPhoto(path) {
-  let url = state.signed[path];
+  let url = freshUrl(path);
   if (!url) {
-    const { data } = await supabase.storage.from('photos').createSignedUrl(path, 3600);
-    url = data?.signedUrl;
-    if (url) state.signed[path] = url;
+    [url] = await sign([path]);
+    if (url) state.signed[path] = { url, at: Date.now() };
   }
   if (!url) return showToast('無法載入照片', true);
   const lb = $('lightbox');
@@ -487,6 +542,28 @@ $('qrBtn').addEventListener('click', async () => {
     openDialog('掃碼填術前確認', `<div class="qr-box"><p>術前確認表單網址：</p>
       <p class="break">${esc(formUrl)}</p></div>`);
   }
+});
+
+// ---------- 備份 ----------
+$('backupBtn').addEventListener('click', () => {
+  const last = localStorage.getItem('yuu_backup');
+  openDialog('備份到這台電腦', `<p>把所有客人資料、施作記錄和照片存成一個檔案。建議每個月用電腦備份一次，檔案裡有客人個資，請不要傳給別人。</p>
+    <p class="hint">這台裝置上次備份：${last ? esc(last) : '還沒有備份過'}</p>
+    <button class="btn btn-block" id="bk_go">開始備份</button>`);
+  $('bk_go').addEventListener('click', async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const r = await makeBackup((t) => { btn.textContent = t; });
+      const d = new Date(); const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(r.blob); a.download = `YUU備份_${day}.zip`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      if (!r.failed.length) localStorage.setItem('yuu_backup', day);
+      $('dBody').innerHTML = `<p>${r.failed.length ? `有 ${r.failed.length} 張照片沒有下載成功，請再備份一次。` : '備份完成，請到「下載項目」確認檔案。'}</p>
+        <p class="hint">${r.customers} 位客人、${r.treatments} 筆施作記錄、${r.photos - r.failed.length} 張照片，共 ${(r.blob.size / 1048576).toFixed(1)} MB</p>`;
+    } catch (err) { btn.disabled = false; btn.textContent = '再試一次'; showToast('備份失敗：' + err.message, true); }
+  });
 });
 
 $('pwBtn').addEventListener('click', () => {
